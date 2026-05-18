@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "profiles": {
+    "miniprogram": {
+      "promptRelativePath": "agents/miniprogram.md",
+      "recommendedAgentName": "codex",
+      "recommendedModel": "gpt-5.4-mini",
+      "skillIds": [
+        "miniprogram-context"
+      ]
+    },
+    "reviewer": {
+      "promptRelativePath": "agents/reviewer.md",
+      "recommendedAgentName": "claude-code",
+      "recommendedModel": "claude-opus-4-6",
+      "recommendedEffort": "high",
+      "skillIds": [
+        "role-guidance"
+      ]
+    },
+    "planner": {
+      "promptRelativePath": "agents/planner.md",
+      "recommendedAgentName": "claude-code",
+      "recommendedModel": "claude-opus-4-6",
+      "recommendedEffort": "high",
+      "skillIds": [
+        "role-guidance"
+      ]
+    },
+    "merger": {
+      "promptRelativePath": "agents/merger.md",
+      "recommendedAgentName": "claude-code",
+      "recommendedModel": "claude-opus-4-6",
+      "skillIds": [
+        "merge-playbook"
+      ]
+    }
+  }
+}
