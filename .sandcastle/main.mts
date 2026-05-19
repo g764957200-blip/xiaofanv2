@@ -43,6 +43,9 @@ const hooks = {
 };
 
 const sandboxProvider = docker({
+  // Image was built with AGENT_UID=1000 (root cannot use UID 0 in the image).
+  containerUid: 1000,
+  containerGid: 1000,
   mounts: [
     { hostPath: ".sandcastle/auth/gh", sandboxPath: "/home/agent/.config/gh" },
   ],
