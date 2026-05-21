@@ -1,7 +1,7 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { recognizeMenu } = require('../miniprogram/services/recognize-menu.js');
-const { syncView } = require('../miniprogram/pages/menu-view/menu-view-sync.js');
+const { syncView } = require('../miniprogram/pages/menuview/menuview-sync.js');
 
 describe('menu-view syncView', () => {
   it('renders recognizeMenu output for bilingual foreign menu', async () => {

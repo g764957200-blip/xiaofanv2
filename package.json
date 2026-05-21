@@ -5,6 +5,7 @@
   "description": "全新产品 — 微信原生小程序",
   "scripts": {
     "test": "node --test tests/*.test.js",
+    "verify:pages": "bash scripts/verify-wechat-pages.sh",
     "typecheck": "tsc --noEmit",
     "sandcastle:issues": "bash .sandcastle/fetch-issues.sh",
     "sandcastle:doctor": "bash .sandcastle/doctor.sh",

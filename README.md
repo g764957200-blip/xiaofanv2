@@ -25,7 +25,9 @@
    - 资源管理器地址栏输入：`\\wsl$\<你的发行版名>\root\projects\xiaofanv2`
    - 或在工具里浏览到上述路径
 3. **AppID**：首版可用测试号（工程已配置 `touristappid`）；注册正式小程序后，复制 `project.private.config.example.json` 为 `project.private.config.json`，填入真实 `appid`
-4. 点击 **编译** → 模拟器应显示首页「新产品」
+4. 点击 **编译** → 模拟器应显示首页
+
+**若报找不到 `pages/.../xxx.wxml`**：说明工具打开的不是当前这份仓库。在 WSL 执行 `npm run verify:pages`（应全部 `OK`），然后在 DevTools 左侧确认存在 `miniprogram/pages/menuview/`。仍失败则 **关闭项目 → 重新导入** 上述 `\\wsl$\...` 路径，并 **清缓存 → 全部清除** 后编译。
 
 ### 3. 真机预览（可选）
 

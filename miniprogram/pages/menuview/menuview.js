@@ -1,6 +1,6 @@
 // @ts-nocheck
 var { loadRecognizedMenu } = require('../../services/menu-session-store.js');
-var { syncView } = require('./menu-view-sync.js');
+var { syncView } = require('./menuview-sync.js');
 
 Page({
   data: {

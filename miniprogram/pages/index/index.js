@@ -290,7 +290,7 @@ Page({
           return;
         }
         saveRecognizedMenu(result.menu);
-        wx.navigateTo({ url: '/pages/menu-view/menu-view' });
+        wx.navigateTo({ url: '/pages/menuview/menuview' });
       })
       .catch(function () {
         wx.hideLoading();

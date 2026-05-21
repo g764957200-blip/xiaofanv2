@@ -30,7 +30,8 @@
     "useCompilerPlugins": false,
     "condition": false,
     "swc": false,
-    "disableSWC": true
+    "disableSWC": true,
+    "ignoreDevUnusedFiles": false
   },
   "libVersion": "3.7.0",
   "packOptions": {
