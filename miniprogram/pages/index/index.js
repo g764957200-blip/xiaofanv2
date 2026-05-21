@@ -1,5 +1,61 @@
 // @ts-nocheck
-var recognitionHelpers = require('./recognition-helpers.js');
+var COST_WARN_YUAN = 0.03;
+var COST_BLOCK_YUAN = 0.05;
+var CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+var RECOGNITION_CACHE_KEY = 'recognitionResultCache';
+
+function estimateRecognitionCostYuan(imageCount) {
+  var n = Math.max(0, Number(imageCount) || 0);
+  return Math.round((0.015 + n * 0.012) * 1000) / 1000;
+}
+
+function getCostGate(imageCount) {
+  var estimatedYuan = estimateRecognitionCostYuan(imageCount);
+  if (estimatedYuan > COST_BLOCK_YUAN) {
+    return {
+      level: 'block',
+      estimatedYuan: estimatedYuan,
+      message:
+        '预计识别费用约 ¥' +
+        estimatedYuan.toFixed(2) +
+        '，已超过 ¥' +
+        COST_BLOCK_YUAN.toFixed(2) +
+        ' 上限',
+      suggestion: '请删除部分菜单照片后再试（不会自动删图）',
+    };
+  }
+  if (estimatedYuan > COST_WARN_YUAN) {
+    return {
+      level: 'warn',
+      estimatedYuan: estimatedYuan,
+      message:
+        '预计识别费用约 ¥' +
+        estimatedYuan.toFixed(2) +
+        '，已超过 ¥' +
+        COST_WARN_YUAN.toFixed(2) +
+        ' 提示线',
+      suggestion: '可继续识别，或自行减少图片张数以降低费用',
+    };
+  }
+  return { level: 'ok', estimatedYuan: estimatedYuan };
+}
+
+function buildCacheKey(imagePaths, languageHint) {
+  return (languageHint || '') + '::' + (imagePaths || []).join('|');
+}
+
+function isCacheFresh(entry, nowMs) {
+  if (!entry || !entry.savedAt || !entry.menu) {
+    return false;
+  }
+  var now = nowMs != null ? nowMs : Date.now();
+  return now - entry.savedAt < CACHE_TTL_MS;
+}
+
+function shouldAutoRetry(message) {
+  var msg = message || '';
+  return /timeout|network|ECONN|不稳定|重试/i.test(msg);
+}
 
 var MENU_LANGUAGES = [
   { id: 'en', label: '英语' },
@@ -269,11 +325,11 @@ function mapRecognitionError(err) {
 
 function loadRecognitionCache(cacheKey) {
   try {
-    var raw = wx.getStorageSync(recognitionHelpers.RECOGNITION_CACHE_KEY);
+    var raw = wx.getStorageSync(RECOGNITION_CACHE_KEY);
     if (!raw || typeof raw !== 'object' || raw.key !== cacheKey) {
       return null;
     }
-    if (!recognitionHelpers.isCacheFresh(raw)) {
+    if (!isCacheFresh(raw)) {
       return null;
     }
     return raw.menu;
@@ -283,7 +339,7 @@ function loadRecognitionCache(cacheKey) {
 }
 
 function saveRecognitionCache(cacheKey, menu) {
-  wx.setStorageSync(recognitionHelpers.RECOGNITION_CACHE_KEY, {
+  wx.setStorageSync(RECOGNITION_CACHE_KEY, {
     key: cacheKey,
     savedAt: Date.now(),
     menu: menu,
@@ -348,7 +404,7 @@ function runRecognitionOnce(imagePaths, languageHint) {
 }
 
 function runRecognitionWithRetry(imagePaths, languageHint) {
-  var cacheKey = recognitionHelpers.buildCacheKey(imagePaths, languageHint);
+  var cacheKey = buildCacheKey(imagePaths, languageHint);
   var cached = loadRecognitionCache(cacheKey);
   if (cached) {
     return Promise.resolve({ ok: true, menu: cached, fromCache: true });
@@ -363,7 +419,7 @@ function runRecognitionWithRetry(imagePaths, languageHint) {
       saveRecognitionCache(cacheKey, result.menu);
       return result;
     }
-    if (!recognitionHelpers.shouldAutoRetry(result.message)) {
+    if (!shouldAutoRetry(result.message)) {
       return result;
     }
     return attempt().then(function (retryResult) {
@@ -552,7 +608,7 @@ Page({
 
     var self = this;
     var json = this._session.toJSON();
-    var gate = recognitionHelpers.getCostGate(json.images.length);
+    var gate = getCostGate(json.images.length);
 
     if (gate.level === 'block') {
       wx.showModal({
