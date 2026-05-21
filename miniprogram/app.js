@@ -1,5 +1,16 @@
+// @ts-nocheck
+var cloudConfig = require('./config/cloud.js');
+
 App({
-  onLaunch() {
-    // 云开发、登录等能力在确定产品方案后再接入
+  onLaunch: function () {
+    if (!wx.cloud) {
+      console.error('请使用 2.2.3 或以上基础库以使用云能力');
+      return;
+    }
+    var initOptions = { traceUser: true };
+    if (cloudConfig.envId) {
+      initOptions.env = cloudConfig.envId;
+    }
+    wx.cloud.init(initOptions);
   },
 });

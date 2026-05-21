@@ -1,5 +1,9 @@
 // @ts-nocheck
 var { normalizeMenu } = require('./menu-normalizer.js');
+var cloudConfig = require('../config/cloud.js');
+var { createCloudUploader } = require('./cloud-uploader.js');
+
+var RECOGNIZE_FUNCTION_NAME = 'recognizeMenu';
 
 function mapError(err) {
   var msg = err && err.message ? String(err.message) : '未知错误';
@@ -51,19 +55,73 @@ async function defaultLlm({ pages, languageHint }) {
   };
 }
 
+function canUseCloud(deps) {
+  if (deps && deps.forceStub) {
+    return false;
+  }
+  if (deps && deps.callFunction && deps.uploadBatch) {
+    return true;
+  }
+  if (cloudConfig.useStubRecognition) {
+    return false;
+  }
+  if (typeof wx === 'undefined' || !wx.cloud) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * @param {string[]} imagePaths
+ * @param {string} languageHint
+ * @param {{
+ *   callFunction?: (args: { name: string, data: object }) => Promise<{ result: object }>,
+ *   uploadBatch?: (paths: string[]) => Promise<string[]>,
+ * }} deps
+ */
+async function recognizeViaCloud(imagePaths, languageHint, deps) {
+  var callFunction =
+    deps.callFunction ||
+    function (args) {
+      return wx.cloud.callFunction(args);
+    };
+  var uploadBatch =
+    deps.uploadBatch ||
+    createCloudUploader({ cloud: wx.cloud }).uploadBatch;
+
+  var fileIds = await uploadBatch(imagePaths);
+  var response = await callFunction({
+    name: RECOGNIZE_FUNCTION_NAME,
+    data: {
+      fileIds: fileIds,
+      languageHint: languageHint,
+    },
+  });
+  var result = response && response.result;
+  if (!result || !result.ok) {
+    throw new Error(
+      (result && (result.error || result.message)) || '识别失败，请稍后重试'
+    );
+  }
+  return result.data;
+}
+
 /**
  * @param {{
  *   imagePaths: string[],
  *   languageHint: string,
  *   ocrFn?: (paths: string[]) => Promise<{ pages: Array<{ lines: string[] }> }>,
  *   llmFn?: (args: { pages: Array<{ lines: string[] }>, languageHint: string }) => Promise<{ restaurantName?: string, items: object[] }>,
+ *   callFunction?: (args: { name: string, data: object }) => Promise<{ result: object }>,
+ *   uploadBatch?: (paths: string[]) => Promise<string[]>,
+ *   forceStub?: boolean,
  * }} options
  */
 async function recognizeMenu(options) {
   var imagePaths = options.imagePaths || [];
   var languageHint = options.languageHint || 'en';
-  var ocrFn = options.ocrFn || defaultOcr;
-  var llmFn = options.llmFn || defaultLlm;
+  var ocrFn = options.ocrFn;
+  var llmFn = options.llmFn;
 
   if (!imagePaths.length) {
     return {
@@ -84,18 +142,42 @@ async function recognizeMenu(options) {
   }
 
   try {
-    var ocrResult = await ocrFn(imagePaths);
-    var llmResult = await llmFn({
-      pages: ocrResult.pages || [],
-      languageHint: languageHint,
-    });
-    var menu = normalizeMenu(
-      {
+    var rawMenu;
+    if (ocrFn && llmFn) {
+      var ocrResult = await ocrFn(imagePaths);
+      var llmResult = await llmFn({
+        pages: ocrResult.pages || [],
+        languageHint: languageHint,
+      });
+      rawMenu = {
         restaurantName: llmResult.restaurantName,
         items: llmResult.items || [],
-      },
-      languageHint
-    );
+      };
+    } else if (canUseCloud(options)) {
+      rawMenu = await recognizeViaCloud(imagePaths, languageHint, options);
+    } else if (cloudConfig.useStubRecognition || typeof wx === 'undefined') {
+      var stubOcr = ocrFn || defaultOcr;
+      var stubLlm = llmFn || defaultLlm;
+      var stubOcrResult = await stubOcr(imagePaths);
+      var stubLlmResult = await stubLlm({
+        pages: stubOcrResult.pages || [],
+        languageHint: languageHint,
+      });
+      rawMenu = {
+        restaurantName: stubLlmResult.restaurantName,
+        items: stubLlmResult.items || [],
+      };
+    } else {
+      return {
+        ok: false,
+        code: 'cloud_not_configured',
+        message: '识别服务未配置',
+        suggestion:
+          '请在 miniprogram/config/cloud.local.js 配置云环境，或开启 useStubRecognition 进行演示',
+      };
+    }
+
+    var menu = normalizeMenu(rawMenu, languageHint);
     return { ok: true, menu: menu };
   } catch (err) {
     var mapped = mapError(err);
@@ -110,6 +192,8 @@ async function recognizeMenu(options) {
 
 module.exports = {
   recognizeMenu: recognizeMenu,
+  recognizeViaCloud: recognizeViaCloud,
   defaultOcr: defaultOcr,
   defaultLlm: defaultLlm,
+  RECOGNIZE_FUNCTION_NAME: RECOGNIZE_FUNCTION_NAME,
 };

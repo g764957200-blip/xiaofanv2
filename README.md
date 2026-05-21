@@ -55,11 +55,24 @@ xiaofanv2/
 └── cloudfunctions/          # 云函数（待按需添加）
 ```
 
-## 下一步（按 PRD 第 1 周）
+## 云开发 / recognizeMenu（Slice 2）
 
-1. 接入 `wx.cloud.init` 与云开发环境
-2. 首页：7 国切换 + 多图拍照/相册 + 已添加页数
-3. 详见 [docs/PRD.md](./docs/PRD.md) 开发计划
+1. 微信开发者工具 → **云开发** → 开通环境，记下 **环境 ID**。
+2. 复制配置：
+   ```bash
+   cp miniprogram/config/cloud.local.example.js miniprogram/config/cloud.local.js
+   ```
+   在 `cloud.local.js` 中设置 `envId`，并将 **`useStubRecognition: false`**。
+3. 部署云函数（在开发者工具中右键 `cloudfunctions/recognizeMenu` → 上传并部署），在云函数配置中填入（见 `cloudfunctions/recognizeMenu/config.example.json`）：
+   - `TENCENT_SECRET_ID` / `TENCENT_SECRET_KEY`（通用 OCR）
+   - `DASHSCOPE_API_KEY`（通义千问结构化）
+4. 编译后首页「开始识别」将：上传图片 → 调用一段式 `recognizeMenu` → 进入看菜品页。  
+   未配置时默认仍为 **stub 演示**（`useStubRecognition: true`）。
+
+## 下一步（按 PRD）
+
+1. Slice 3：成本阈值与失败恢复
+2. 详见 [docs/PRD.md](./docs/PRD.md)
 
 ## Sandcastle（WSL + Clash）
 
