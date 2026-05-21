@@ -1,3 +1,5 @@
+const { httpPostJson } = require('./httpPostJson');
+
 const MENU_JSON_SCHEMA_HINT = `{
   "restaurantName": "string (optional, from menu header if visible)",
   "items": [
@@ -81,11 +83,11 @@ function unwrapJsonFence(content) {
 }
 
 /**
- * @param {{ apiKey: string, model?: string, fetchImpl?: typeof fetch }} deps
+ * @param {{ apiKey: string, model?: string, postJson?: typeof httpPostJson }} deps
  */
 function createLlmClient(deps) {
   const model = deps.model || 'qwen-turbo';
-  const fetchImpl = deps.fetchImpl || fetch;
+  const postJson = deps.postJson || httpPostJson;
 
   return {
     /**
@@ -93,28 +95,25 @@ function createLlmClient(deps) {
      * @param {string} languageHint
      */
     async parseMenu(ocrTexts, languageHint) {
-      const response = await fetchImpl(
+      const response = await postJson(
         'https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation',
         {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${deps.apiKey}`,
-            'Content-Type': 'application/json',
+          Authorization: `Bearer ${deps.apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        {
+          model,
+          input: {
+            messages: [
+              {
+                role: 'user',
+                content: buildPrompt(ocrTexts, languageHint),
+              },
+            ],
           },
-          body: JSON.stringify({
-            model,
-            input: {
-              messages: [
-                {
-                  role: 'user',
-                  content: buildPrompt(ocrTexts, languageHint),
-                },
-              ],
-            },
-            parameters: {
-              result_format: 'message',
-            },
-          }),
+          parameters: {
+            result_format: 'message',
+          },
         }
       );
 
