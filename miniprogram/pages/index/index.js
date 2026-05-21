@@ -200,13 +200,45 @@ function buildStubMenu(imagePaths, languageHint) {
   );
 }
 
+function withTimeout(promise, ms, label) {
+  return Promise.race([
+    promise,
+    new Promise(function (_resolve, reject) {
+      setTimeout(function () {
+        reject(new Error(label + ' timeout'));
+      }, ms);
+    }),
+  ]);
+}
+
+function compressImageIfNeeded(localPath) {
+  return new Promise(function (resolve) {
+    wx.compressImage({
+      src: localPath,
+      quality: 80,
+      success: function (res) {
+        resolve(res.tempFilePath || localPath);
+      },
+      fail: function () {
+        resolve(localPath);
+      },
+    });
+  });
+}
+
 function uploadMenuImages(imagePaths) {
   var stamp = Date.now();
   return Promise.all(
     imagePaths.map(function (localPath, index) {
-      return wx.cloud.uploadFile({
-        cloudPath: 'menu-uploads/' + stamp + '_' + index + '.jpg',
-        filePath: localPath,
+      return compressImageIfNeeded(localPath).then(function (compressed) {
+        return withTimeout(
+          wx.cloud.uploadFile({
+            cloudPath: 'menu-uploads/' + stamp + '_' + index + '.jpg',
+            filePath: compressed,
+          }),
+          90000,
+          '上传菜单图片'
+        );
       });
     })
   ).then(function (results) {
@@ -255,11 +287,15 @@ function runRecognition(imagePaths, languageHint) {
   }
   return uploadMenuImages(imagePaths)
     .then(function (fileIds) {
-      return wx.cloud.callFunction({
-        name: 'recognizeMenu',
-        data: { fileIds: fileIds, languageHint: languageHint },
-        config: { timeout: 120000 },
-      });
+      return withTimeout(
+        wx.cloud.callFunction({
+          name: 'recognizeMenu',
+          data: { fileIds: fileIds, languageHint: languageHint },
+          config: { timeout: 120000 },
+        }),
+        120000,
+        '云端识别'
+      );
     })
     .then(function (res) {
       var result = res && res.result;
@@ -456,8 +492,11 @@ Page({
 
     var self = this;
     var json = this._session.toJSON();
-    var loadingTitle = readUseStubRecognition() ? '演示识别中...' : '上传并识别中...';
-    wx.showLoading({ title: loadingTitle, mask: true });
+    var useStub = readUseStubRecognition();
+    wx.showLoading({
+      title: useStub ? '演示识别中...' : '上传并识别中...',
+      mask: true,
+    });
     runRecognition(json.images, json.languageId)
       .then(function (result) {
         wx.hideLoading();

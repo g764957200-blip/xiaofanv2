@@ -18,25 +18,13 @@ try {
   /* 使用上方默认值；也可编辑 services/cloud.local.js */
 }
 
-function initCloudIfNeeded() {
-  if (!wx.cloud || cloudSettings.useStubRecognition) {
-    return;
-  }
-  var options = { traceUser: true };
-  if (cloudSettings.envId) {
-    options.env = cloudSettings.envId;
-  }
-  wx.cloud.init(options);
-}
-
 App({
   globalData: cloudSettings,
 
   onLaunch: function () {
     if (!wx.cloud) {
       console.error('请使用 2.2.3 或以上基础库以使用云能力');
-      return;
     }
-    initCloudIfNeeded();
+    /* 不在启动时 wx.cloud.init，避免 DevTools 报 timeout；识别前再初始化 */
   },
 });
