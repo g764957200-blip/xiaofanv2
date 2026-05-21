@@ -98,17 +98,32 @@ var STORAGE_KEY = 'homeCaptureSession';
 var RECOGNIZED_MENU_KEY = 'recognizedMenu';
 
 /** 识别逻辑内联于此文件，避免 DevTools 无法加载 services/*.js 模块 */
-function readUseStubRecognition() {
-  var useStub = true;
+function getCloudSettings() {
   try {
-    var local = require('../../services/cloud.local.js');
-    if (local && local.useStubRecognition !== undefined) {
-      useStub = !!local.useStubRecognition;
+    var app = getApp();
+    if (app && app.globalData) {
+      return app.globalData;
     }
   } catch (e) {
-    /* 无 cloud.local.js 时默认 stub */
+    /* ignore */
   }
-  return useStub;
+  return { useStubRecognition: true, envId: '' };
+}
+
+function readUseStubRecognition() {
+  return !!getCloudSettings().useStubRecognition;
+}
+
+function ensureCloudReady() {
+  var settings = getCloudSettings();
+  if (!wx.cloud) {
+    throw new Error('当前环境不支持云开发');
+  }
+  var options = { traceUser: true };
+  if (settings.envId) {
+    options.env = settings.envId;
+  }
+  wx.cloud.init(options);
 }
 
 function normalizeMenuRaw(raw, languageHint) {
@@ -186,22 +201,18 @@ function buildStubMenu(imagePaths, languageHint) {
 }
 
 function uploadMenuImages(imagePaths) {
-  var fileIds = [];
-  var chain = Promise.resolve();
-  imagePaths.forEach(function (localPath, index) {
-    chain = chain.then(function () {
-      return wx.cloud
-        .uploadFile({
-          cloudPath: 'menu-uploads/' + Date.now() + '_' + index + '.jpg',
-          filePath: localPath,
-        })
-        .then(function (res) {
-          fileIds.push(res.fileID);
-        });
+  var stamp = Date.now();
+  return Promise.all(
+    imagePaths.map(function (localPath, index) {
+      return wx.cloud.uploadFile({
+        cloudPath: 'menu-uploads/' + stamp + '_' + index + '.jpg',
+        filePath: localPath,
+      });
+    })
+  ).then(function (results) {
+    return results.map(function (res) {
+      return res.fileID;
     });
-  });
-  return chain.then(function () {
-    return fileIds;
   });
 }
 
@@ -233,11 +244,21 @@ function runRecognition(imagePaths, languageHint) {
       suggestion: '请开通云开发并部署 recognizeMenu 云函数',
     });
   }
+  try {
+    ensureCloudReady();
+  } catch (e) {
+    return Promise.resolve({
+      ok: false,
+      message: '识别服务未配置',
+      suggestion: String(e.message || e),
+    });
+  }
   return uploadMenuImages(imagePaths)
     .then(function (fileIds) {
       return wx.cloud.callFunction({
         name: 'recognizeMenu',
         data: { fileIds: fileIds, languageHint: languageHint },
+        config: { timeout: 120000 },
       });
     })
     .then(function (res) {
@@ -435,7 +456,8 @@ Page({
 
     var self = this;
     var json = this._session.toJSON();
-    wx.showLoading({ title: '识别中...', mask: true });
+    var loadingTitle = readUseStubRecognition() ? '演示识别中...' : '上传并识别中...';
+    wx.showLoading({ title: loadingTitle, mask: true });
     runRecognition(json.images, json.languageId)
       .then(function (result) {
         wx.hideLoading();
