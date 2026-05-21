@@ -60,9 +60,10 @@ xiaofanv2/
 1. 微信开发者工具 → **云开发** → 开通环境，记下 **环境 ID**。
 2. 复制配置：
    ```bash
-   cp miniprogram/config/cloud.local.example.js miniprogram/config/cloud.local.js
+   cp miniprogram/services/cloud.local.example.js miniprogram/services/cloud.local.js
    ```
-   在 `cloud.local.js` 中设置 `envId`，并将 **`useStubRecognition: false`**。
+   在 `miniprogram/services/cloud.local.js` 中设置 `envId`，并将 **`useStubRecognition: false`**。  
+   （若你之前在 `miniprogram/config/cloud.local.js` 配过，可复制到 `services/` 下同名文件。）
 3. 部署云函数（在开发者工具中右键 `cloudfunctions/recognizeMenu` → 上传并部署），在云函数配置中填入（见 `cloudfunctions/recognizeMenu/config.example.json`）：
    - `TENCENT_SECRET_ID` / `TENCENT_SECRET_KEY`（通用 OCR）
    - `DASHSCOPE_API_KEY`（通义千问结构化）

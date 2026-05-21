@@ -1,5 +1,5 @@
 // @ts-nocheck
-var cloudConfig = require('./config/cloud.js');
+var cloudConfig = require('./services/cloud-config.js');
 
 App({
   onLaunch: function () {

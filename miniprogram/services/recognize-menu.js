@@ -1,6 +1,6 @@
 // @ts-nocheck
 var { normalizeMenu } = require('./menu-normalizer.js');
-var cloudConfig = require('../config/cloud.js');
+var cloudConfig = require('./cloud-config.js');
 var { createCloudUploader } = require('./cloud-uploader.js');
 
 var RECOGNIZE_FUNCTION_NAME = 'recognizeMenu';
@@ -173,7 +173,7 @@ async function recognizeMenu(options) {
         code: 'cloud_not_configured',
         message: '识别服务未配置',
         suggestion:
-          '请在 miniprogram/config/cloud.local.js 配置云环境，或开启 useStubRecognition 进行演示',
+          '请在 miniprogram/services/cloud.local.js 配置云环境，或开启 useStubRecognition 进行演示',
       };
     }
 

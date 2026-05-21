@@ -3,3 +3,4 @@ node_modules/
 .sandcastle/logs/
 project.private.config.json
 miniprogram/config/cloud.local.js
+miniprogram/services/cloud.local.js
