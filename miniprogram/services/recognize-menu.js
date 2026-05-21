@@ -1,9 +1,40 @@
 // @ts-nocheck
 var { normalizeMenu } = require('./menu-normalizer.js');
-var cloudConfig = require('./cloud-config.js');
-var { createCloudUploader } = require('./cloud-uploader.js');
 
 var RECOGNIZE_FUNCTION_NAME = 'recognizeMenu';
+
+function readCloudSettings() {
+  var local = {};
+  try {
+    local = require('./cloud.local.js');
+  } catch (e) {
+    /* miniprogram/services/cloud.local.js */
+  }
+  return {
+    useStubRecognition:
+      local.useStubRecognition !== undefined ? !!local.useStubRecognition : true,
+  };
+}
+
+function uploadImagesToCloud(localPaths, cloud) {
+  var fileIds = [];
+  var chain = Promise.resolve();
+  localPaths.forEach(function (localPath, index) {
+    chain = chain.then(function () {
+      return cloud
+        .uploadFile({
+          cloudPath: 'menu-uploads/' + Date.now() + '_' + index + '.jpg',
+          filePath: localPath,
+        })
+        .then(function (res) {
+          fileIds.push(res.fileID);
+        });
+    });
+  });
+  return chain.then(function () {
+    return fileIds;
+  });
+}
 
 function mapError(err) {
   var msg = err && err.message ? String(err.message) : '未知错误';
@@ -62,7 +93,7 @@ function canUseCloud(deps) {
   if (deps && deps.callFunction && deps.uploadBatch) {
     return true;
   }
-  if (cloudConfig.useStubRecognition) {
+  if (readCloudSettings().useStubRecognition) {
     return false;
   }
   if (typeof wx === 'undefined' || !wx.cloud) {
@@ -87,7 +118,9 @@ async function recognizeViaCloud(imagePaths, languageHint, deps) {
     };
   var uploadBatch =
     deps.uploadBatch ||
-    createCloudUploader({ cloud: wx.cloud }).uploadBatch;
+    function (paths) {
+      return uploadImagesToCloud(paths, wx.cloud);
+    };
 
   var fileIds = await uploadBatch(imagePaths);
   var response = await callFunction({
@@ -155,7 +188,7 @@ async function recognizeMenu(options) {
       };
     } else if (canUseCloud(options)) {
       rawMenu = await recognizeViaCloud(imagePaths, languageHint, options);
-    } else if (cloudConfig.useStubRecognition || typeof wx === 'undefined') {
+    } else if (readCloudSettings().useStubRecognition || typeof wx === 'undefined') {
       var stubOcr = ocrFn || defaultOcr;
       var stubLlm = llmFn || defaultLlm;
       var stubOcrResult = await stubOcr(imagePaths);

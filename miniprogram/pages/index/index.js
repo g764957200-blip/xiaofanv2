@@ -1,8 +1,4 @@
 // @ts-nocheck
-var recognizeMenu = require('../../services/recognize-menu.js').recognizeMenu;
-var saveRecognizedMenu =
-  require('../../services/menu-session-store.js').saveRecognizedMenu;
-
 var MENU_LANGUAGES = [
   { id: 'en', label: '英语' },
   { id: 'ja', label: '日语' },
@@ -273,6 +269,9 @@ Page({
 
     var self = this;
     var json = this._session.toJSON();
+    var recognizeMenu = require('../../services/recognize-menu.js').recognizeMenu;
+    var saveRecognizedMenu =
+      require('../../services/menu-session-store.js').saveRecognizedMenu;
     wx.showLoading({ title: '识别中...', mask: true });
     recognizeMenu({
       imagePaths: json.images,
