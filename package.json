@@ -10,6 +10,7 @@
     "sandcastle:doctor": "bash .sandcastle/doctor.sh",
     "sandcastle:reinstall": "rm -rf node_modules/@ai-hero/sandcastle && npm install",
     "sandcastle": "bash .sandcastle/ensure-host-git.sh && bash .sandcastle/fetch-issues.sh && npx tsx .sandcastle/main.mts",
+    "sandcastle:14": "bash .sandcastle/ensure-host-git.sh && bash .sandcastle/fetch-issues.sh && SANDCASTLE_ISSUES=14 SANDCASTLE_MAX_ITERATIONS=1 npx tsx .sandcastle/main.mts",
     "sandcastle:clean": "git worktree prune && rm -rf .sandcastle/worktrees/*"
   },
   "devDependencies": {

@@ -1,0 +1,8 @@
+page {
+  --color-bg: #faf7f2;
+  --color-primary: #e85d3b;
+  --color-primary-light: #fff0eb;
+  --color-text: #2c2416;
+  --color-text-secondary: #8a7f72;
+  --radius-card: 16rpx;
+}

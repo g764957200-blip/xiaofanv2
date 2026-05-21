@@ -1,0 +1,70 @@
+<view class="page">
+  <view class="hero card">
+    <text class="app-name">小饭小饭</text>
+    <text class="tagline text-secondary">智能菜单助手 · 看懂菜单，安心点餐</text>
+  </view>
+
+  <view class="section card">
+    <text class="section-title">菜单语言</text>
+    <text class="section-hint text-secondary">选择菜单主要书写语言，用于识别与点餐</text>
+    <view class="lang-grid">
+      <view
+        wx:for="{{languages}}"
+        wx:key="id"
+        class="lang-chip {{item.active ? 'lang-chip--active' : ''}}"
+        data-id="{{item.id}}"
+        bindtap="onSelectLanguage"
+      >
+        {{item.label}}
+      </view>
+    </view>
+  </view>
+
+  <view class="section card">
+    <view class="section-row">
+      <text class="section-title">菜单照片</text>
+      <text class="section-meta text-secondary">{{imageCount}}/{{maxImages}}</text>
+    </view>
+    <text class="section-hint text-secondary">最多 10 张，可调整顺序</text>
+
+    <view class="image-list" wx:if="{{imageCount > 0}}">
+      <view class="image-row" wx:for="{{imageRows}}" wx:key="index">
+        <image class="thumb" src="{{item.path}}" mode="aspectFill" />
+        <view class="image-actions">
+          <button class="btn-ghost" size="mini" data-index="{{item.index}}" bindtap="onMoveUp" disabled="{{item.moveUpDisabled}}">上移</button>
+          <button class="btn-ghost" size="mini" data-index="{{item.index}}" bindtap="onMoveDown" disabled="{{item.moveDownDisabled}}">下移</button>
+          <button class="btn-ghost btn-danger" size="mini" data-index="{{item.index}}" bindtap="onRemoveImage">删除</button>
+        </view>
+      </view>
+    </view>
+
+    <button class="btn-outline add-btn" bindtap="onAddImages" disabled="{{atImageLimit}}">
+      {{addPhotoLabel}}
+    </button>
+  </view>
+
+  <view class="section card privacy-card">
+    <text class="section-title">隐私说明</text>
+    <text class="section-hint text-secondary">可先浏览本页；仅在开始识别前需同意</text>
+    <view class="privacy-row" bindtap="onTogglePrivacy">
+      <checkbox checked="{{session.privacyConsent}}" />
+      <text class="privacy-text">我已阅读并同意</text>
+      <text class="privacy-link" catchtap="onShowPrivacy">《相机与上传说明》</text>
+    </view>
+  </view>
+
+  <view class="section card readiness-card">
+    <text class="section-title">{{readinessTitle}}</text>
+    <view class="blocker" wx:for="{{readiness.blockers}}" wx:key="*this">
+      <text class="blocker-dot">·</text>
+      <text>{{item}}</text>
+    </view>
+  </view>
+
+  <button
+    class="btn-primary start-btn {{canStart ? '' : 'start-btn--disabled'}}"
+    bindtap="onStartRecognition"
+  >
+    开始识别
+  </button>
+</view>

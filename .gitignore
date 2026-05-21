@@ -1,6 +1,5 @@
 node_modules/
 .sandcastle/.env
 .sandcastle/logs/
-node_modules/
-.sandcastle/.env
-.sandcastle/logs/
+project.private.config.json
+miniprogram/config/cloud.local.js

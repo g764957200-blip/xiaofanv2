@@ -8,6 +8,8 @@ Only work on the issue specified.
 
 Work on branch {{BRANCH}}. Make commits and run tests.
 
+**Critical:** Do all edits and `git commit` only under `/home/agent/workspace` (the bind-mounted worktree). Do not use alternate clones under `/home/agent/` — Sandcastle only collects commits from the worktree branch on the host.
+
 # CONTEXT
 
 Here are the last 10 commits:

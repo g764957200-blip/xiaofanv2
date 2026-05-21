@@ -22,33 +22,125 @@
 //   "scripts": { "sandcastle": "npx tsx .sandcastle/main.mts" }
 
 import * as sandcastle from "@ai-hero/sandcastle";
+import { existsSync, readFileSync } from "node:fs";
 import { access } from "node:fs/promises";
+import { join } from "node:path";
 import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
+
+/** Load .sandcastle/.env into process.env (Sandcastle only injects keys listed in that file). */
+const loadSandcastleDotenv = () => {
+  const envPath = join(process.cwd(), ".sandcastle", ".env");
+  if (!existsSync(envPath)) return;
+  for (const line of readFileSync(envPath, "utf8").split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq === -1) continue;
+    const key = trimmed.slice(0, eq).trim();
+    const value = trimmed.slice(eq + 1).trim();
+    if (key && !(key in process.env)) {
+      process.env[key] = value;
+    }
+  }
+};
+
+const proxyEnv = (): Record<string, string> => {
+  const keys = [
+    "HTTPS_PROXY",
+    "HTTP_PROXY",
+    "ALL_PROXY",
+    "NO_PROXY",
+    "https_proxy",
+    "http_proxy",
+    "all_proxy",
+    "no_proxy",
+  ];
+  const out: Record<string, string> = {};
+  for (const key of keys) {
+    const value = process.env[key];
+    if (value) out[key] = value;
+  }
+  return out;
+};
+
+loadSandcastleDotenv();
 
 // ---------------------------------------------------------------------------
 // Configuration
 // ---------------------------------------------------------------------------
 
 // Maximum number of plan→execute→merge cycles before stopping.
-// Raise this if your backlog is large; lower it for a quick smoke-test run.
-const MAX_ITERATIONS = 10;
+const MAX_ITERATIONS = Number(process.env.SANDCASTLE_MAX_ITERATIONS ?? 10);
+
+/** Comma-separated issue numbers, e.g. SANDCASTLE_ISSUES=14 — skips planner. */
+const FORCED_ISSUE_IDS = (process.env.SANDCASTLE_ISSUES ?? "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+const SNAPSHOT_PATH = join(process.cwd(), ".sandcastle", "issues-snapshot.json");
+
+function slugifyForBranch(title: string): string {
+  const slug = title
+    .replace(/^\[Slice\s*\d+\]\s*/i, "")
+    .replace(/[^a-zA-Z0-9\u4e00-\u9fff]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .toLowerCase()
+    .slice(0, 48);
+  return slug || "task";
+}
+
+function loadIssuesFromSnapshot(ids: string[]) {
+  const snapshot = JSON.parse(
+    readFileSync(SNAPSHOT_PATH, "utf8"),
+  ) as Array<{ number: number; title: string }>;
+  return ids.map((id) => {
+    const row = snapshot.find((item) => String(item.number) === id);
+    if (!row) {
+      throw new Error(
+        `Issue #${id} not found in ${SNAPSHOT_PATH}. Run npm run sandcastle:issues.`,
+      );
+    }
+    return {
+      id: String(row.number),
+      title: row.title,
+      branch: `sandcastle/issue-${row.number}-${slugifyForBranch(row.title)}`,
+    };
+  });
+}
 
 const BOOTSTRAP_SCRIPT_PATH = ".sandcastle/bootstrap.sh";
 const BOOTSTRAP_PROMPT_PATH = "./.sandcastle/bootstrap-prompt.md";
 
 // Hooks run inside the sandbox before the agent starts each iteration.
 // bootstrap.sh defines repository-specific setup.
+const AGENT_UID = 1000;
+const AGENT_GID = 1000;
+
 const hooks = {
+  // Only the worktree checkout (cwd), never the main repo at hostRepoDir.
+  host: {
+    onWorktreeReady: [
+      {
+        command: `chown -R ${AGENT_UID}:${AGENT_GID} .`,
+      },
+    ],
+  },
   sandbox: { onSandboxReady: [{ command: "bash .sandcastle/bootstrap.sh" }] },
 };
 
 const sandboxProvider = docker({
-  // Image was built with AGENT_UID=1000 (root cannot use UID 0 in the image).
+  // Image was built with AGENT_UID=1000. Host may be root; container runs as 1000.
+  // Worktree git metadata is remapped by Sandcastle (ADR-0006) so paths under /root
+  // are not required inside the container.
   containerUid: 1000,
   containerGid: 1000,
+  // Use host network so Cursor API is reachable under WSL + VPN/fake-ip (198.18.x).
+  network: "host",
   mounts: [
     { hostPath: ".sandcastle/auth/gh", sandboxPath: "/home/agent/.config/gh" },
   ],
+  env: proxyEnv(),
 });
 
 const ensureBootstrapReady = async () => {
@@ -87,38 +179,37 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   console.log(`\n=== Iteration ${iteration}/${MAX_ITERATIONS} ===\n`);
 
   // -------------------------------------------------------------------------
-  // Phase 1: Plan
-  //
-  // The planning agent (opus, for deeper reasoning) reads the open issue list,
-  // builds a dependency graph, and selects the issues that can be worked in
-  // parallel right now (i.e., no blocking dependencies on other open issues).
-  //
-  // It outputs a <plan> JSON block — we parse that to drive Phase 2.
+  // Phase 1: Plan (skipped when SANDCASTLE_ISSUES is set)
   // -------------------------------------------------------------------------
-  const plan = await sandcastle.run({
-    hooks,
-    sandbox: sandboxProvider,
-    name: "planner",
-    // One iteration is enough: the planner just needs to read and reason,
-    // not write code.
-    maxIterations: 1,
-    // Opus for planning: dependency analysis benefits from deeper reasoning.
-    agent: sandcastle.cursor("auto"),
-    promptFile: "./.sandcastle/plan-prompt.md",
-  });
+  let issues: { id: string; title: string; branch: string }[];
 
-  // Extract the <plan>…</plan> block from the agent's stdout.
-  const planMatch = plan.stdout.match(/<plan>([\s\S]*?)<\/plan>/);
-  if (!planMatch) {
-    throw new Error(
-      "Planning agent did not produce a <plan> tag.\n\n" + plan.stdout,
+  if (FORCED_ISSUE_IDS.length > 0) {
+    issues = loadIssuesFromSnapshot(FORCED_ISSUE_IDS);
+    console.log(
+      `Using SANDCASTLE_ISSUES (planner skipped). ${issues.length} issue(s):`,
     );
-  }
+  } else {
+    const plan = await sandcastle.run({
+      hooks,
+      sandbox: sandboxProvider,
+      name: "planner",
+      maxIterations: 1,
+      idleTimeoutSeconds: 1200,
+      agent: sandcastle.cursor("auto"),
+      promptFile: "./.sandcastle/plan-prompt.md",
+    });
 
-  // The plan JSON contains an array of issues, each with id, title, branch.
-  const { issues } = JSON.parse(planMatch[1]!) as {
-    issues: { id: string; title: string; branch: string }[];
-  };
+    const planMatch = plan.stdout.match(/<plan>([\s\S]*?)<\/plan>/);
+    if (!planMatch) {
+      throw new Error(
+        "Planning agent did not produce a <plan> tag.\n\n" + plan.stdout,
+      );
+    }
+
+    ({ issues } = JSON.parse(planMatch[1]!) as {
+      issues: { id: string; title: string; branch: string }[];
+    });
+  }
 
   if (issues.length === 0) {
     // No unblocked work — either everything is done or everything is blocked.
@@ -156,6 +247,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
         const implement = await sandbox.run({
           name: "implementer",
           maxIterations: 100,
+          idleTimeoutSeconds: 1800,
           agent: sandcastle.cursor("auto"),
           promptFile: "./.sandcastle/implement-prompt.md",
           promptArgs: {
