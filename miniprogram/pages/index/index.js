@@ -1,4 +1,8 @@
 // @ts-nocheck
+var recognizeMenu = require('../../services/recognize-menu.js').recognizeMenu;
+var saveRecognizedMenu =
+  require('../../services/menu-session-store.js').saveRecognizedMenu;
+
 var MENU_LANGUAGES = [
   { id: 'en', label: '英语' },
   { id: 'ja', label: '日语' },
@@ -266,10 +270,36 @@ Page({
       }
       return;
     }
-    wx.showToast({
-      title: '识别服务待接入（Slice 2）',
-      icon: 'none',
-      duration: 2500,
-    });
+
+    var self = this;
+    var json = this._session.toJSON();
+    wx.showLoading({ title: '识别中...', mask: true });
+    recognizeMenu({
+      imagePaths: json.images,
+      languageHint: json.languageId,
+    })
+      .then(function (result) {
+        wx.hideLoading();
+        if (!result.ok) {
+          wx.showModal({
+            title: '识别未成功',
+            content: (result.message || '请稍后重试') + '\n' + (result.suggestion || ''),
+            showCancel: false,
+            confirmText: '知道了',
+          });
+          return;
+        }
+        saveRecognizedMenu(result.menu);
+        wx.navigateTo({ url: '/pages/menu-view/menu-view' });
+      })
+      .catch(function () {
+        wx.hideLoading();
+        wx.showModal({
+          title: '识别未成功',
+          content: '识别过程出现异常，请稍后重试。',
+          showCancel: false,
+          confirmText: '知道了',
+        });
+      });
   },
 });

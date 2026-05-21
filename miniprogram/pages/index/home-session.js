@@ -1,3 +1,4 @@
+// @ts-nocheck
 /** ES5 — shared with tests; WeChat page uses inline copy in index.js */
 var MENU_LANGUAGES = [
   { id: 'en', label: '英语' },

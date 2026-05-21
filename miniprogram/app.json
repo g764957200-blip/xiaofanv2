@@ -1,5 +1,5 @@
 {
-  "pages": ["pages/index/index"],
+  "pages": ["pages/index/index", "pages/menu-view/menu-view"],
   "window": {
     "navigationBarTitleText": "小饭小饭",
     "navigationBarBackgroundColor": "#FAF7F2",
