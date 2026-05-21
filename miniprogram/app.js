@@ -1,6 +1,4 @@
 // @ts-nocheck
-var cloudConfig = require('./services/cloud-config.js');
-
 App({
   onLaunch: function () {
     if (!wx.cloud) {
@@ -8,8 +6,13 @@ App({
       return;
     }
     var initOptions = { traceUser: true };
-    if (cloudConfig.envId) {
-      initOptions.env = cloudConfig.envId;
+    try {
+      var local = require('./services/cloud.local.js');
+      if (local && local.envId) {
+        initOptions.env = local.envId;
+      }
+    } catch (e) {
+      /* 无 cloud.local.js 时使用开发者工具当前选中的云环境 */
     }
     wx.cloud.init(initOptions);
   },

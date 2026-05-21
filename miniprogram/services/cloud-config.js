@@ -4,11 +4,7 @@ var local = {};
 try {
   local = require('./cloud.local.js');
 } catch (e1) {
-  try {
-    local = require('../config/cloud.local.js');
-  } catch (e2) {
-    /* optional */
-  }
+  /* optional: miniprogram/services/cloud.local.js */
 }
 
 module.exports = {
