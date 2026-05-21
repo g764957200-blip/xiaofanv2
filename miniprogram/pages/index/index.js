@@ -95,6 +95,172 @@ HomeCaptureSession.fromJSON = function (data) {
 };
 
 var STORAGE_KEY = 'homeCaptureSession';
+var RECOGNIZED_MENU_KEY = 'recognizedMenu';
+
+/** 识别逻辑内联于此文件，避免 DevTools 无法加载 services/*.js 模块 */
+function readUseStubRecognition() {
+  var useStub = true;
+  try {
+    var local = require('../../services/cloud.local.js');
+    if (local && local.useStubRecognition !== undefined) {
+      useStub = !!local.useStubRecognition;
+    }
+  } catch (e) {
+    /* 无 cloud.local.js 时默认 stub */
+  }
+  return useStub;
+}
+
+function normalizeMenuRaw(raw, languageHint) {
+  var isZh = languageHint === 'zh';
+  var items = (raw.items || []).map(function (item, idx) {
+    var category =
+      item.category && String(item.category).trim()
+        ? String(item.category).trim()
+        : '其他';
+    var nameOriginal = item.nameOriginal || '';
+    var nameZh = item.nameZh || nameOriginal;
+    return {
+      id: 'item-' + idx,
+      nameOriginal: nameOriginal,
+      nameZh: nameZh,
+      price: item.price != null ? String(item.price) : '',
+      category: category,
+      displayMode: isZh ? 'single' : 'bilingual',
+      primaryLabel: isZh ? nameZh || nameOriginal : nameOriginal,
+      secondaryLabel: isZh
+        ? null
+        : nameZh && nameZh !== nameOriginal
+          ? nameZh
+          : nameZh,
+    };
+  });
+  var categoryMap = {};
+  var categories = [];
+  items.forEach(function (item) {
+    if (!categoryMap[item.category]) {
+      categoryMap[item.category] = {
+        id: 'cat-' + categories.length,
+        name: item.category,
+        items: [],
+      };
+      categories.push(categoryMap[item.category]);
+    }
+    categoryMap[item.category].items.push(item);
+  });
+  return {
+    languageHint: languageHint,
+    restaurantName: raw.restaurantName || '',
+    categories: categories,
+    items: items,
+  };
+}
+
+function buildStubMenu(imagePaths, languageHint) {
+  var items = [];
+  imagePaths.forEach(function (path, pi) {
+    var suffix = String(pi);
+    if (languageHint === 'zh') {
+      items.push({
+        nameOriginal: '示例菜' + suffix,
+        nameZh: '示例菜' + suffix,
+        price: '38',
+        category: pi === 0 ? '热菜' : '',
+      });
+    } else {
+      items.push({
+        nameOriginal: 'Sample dish ' + suffix,
+        nameZh: '示例菜' + suffix,
+        price: String(10 + pi),
+        category: pi === 0 ? 'Main' : '',
+      });
+    }
+  });
+  return normalizeMenuRaw(
+    {
+      restaurantName: languageHint === 'zh' ? '演示餐厅' : 'Demo Bistro',
+      items: items,
+    },
+    languageHint
+  );
+}
+
+function uploadMenuImages(imagePaths) {
+  var fileIds = [];
+  var chain = Promise.resolve();
+  imagePaths.forEach(function (localPath, index) {
+    chain = chain.then(function () {
+      return wx.cloud
+        .uploadFile({
+          cloudPath: 'menu-uploads/' + Date.now() + '_' + index + '.jpg',
+          filePath: localPath,
+        })
+        .then(function (res) {
+          fileIds.push(res.fileID);
+        });
+    });
+  });
+  return chain.then(function () {
+    return fileIds;
+  });
+}
+
+function mapRecognitionError(err) {
+  var msg = err && err.message ? String(err.message) : '未知错误';
+  if (/timeout|network|ECONN/i.test(msg)) {
+    return {
+      message: '识别失败：网络不稳定，请稍后重试',
+      suggestion: '请检查网络后重新拍摄菜单，或稍少几张图片再试',
+    };
+  }
+  return {
+    message: '识别失败：' + msg,
+    suggestion: '请确保菜单清晰、光线充足后重新拍摄',
+  };
+}
+
+function runRecognition(imagePaths, languageHint) {
+  if (readUseStubRecognition()) {
+    return Promise.resolve({
+      ok: true,
+      menu: buildStubMenu(imagePaths, languageHint),
+    });
+  }
+  if (!wx.cloud) {
+    return Promise.resolve({
+      ok: false,
+      message: '识别服务未配置',
+      suggestion: '请开通云开发并部署 recognizeMenu 云函数',
+    });
+  }
+  return uploadMenuImages(imagePaths)
+    .then(function (fileIds) {
+      return wx.cloud.callFunction({
+        name: 'recognizeMenu',
+        data: { fileIds: fileIds, languageHint: languageHint },
+      });
+    })
+    .then(function (res) {
+      var result = res && res.result;
+      if (!result || !result.ok) {
+        throw new Error(
+          (result && (result.error || result.message)) || '识别失败，请稍后重试'
+        );
+      }
+      return normalizeMenuRaw(result.data, languageHint);
+    })
+    .then(function (menu) {
+      return { ok: true, menu: menu };
+    })
+    .catch(function (err) {
+      var mapped = mapRecognitionError(err);
+      return {
+        ok: false,
+        message: mapped.message,
+        suggestion: mapped.suggestion,
+      };
+    });
+}
 
 function loadSession() {
   try {
@@ -269,14 +435,8 @@ Page({
 
     var self = this;
     var json = this._session.toJSON();
-    var recognizeMenu = require('../../services/recognize-menu.js').recognizeMenu;
-    var saveRecognizedMenu =
-      require('../../services/menu-session-store.js').saveRecognizedMenu;
     wx.showLoading({ title: '识别中...', mask: true });
-    recognizeMenu({
-      imagePaths: json.images,
-      languageHint: json.languageId,
-    })
+    runRecognition(json.images, json.languageId)
       .then(function (result) {
         wx.hideLoading();
         if (!result.ok) {
@@ -288,7 +448,7 @@ Page({
           });
           return;
         }
-        saveRecognizedMenu(result.menu);
+        wx.setStorageSync(RECOGNIZED_MENU_KEY, result.menu);
         wx.navigateTo({ url: '/pages/menuview/menuview' });
       })
       .catch(function () {

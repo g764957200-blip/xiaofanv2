@@ -1,6 +1,19 @@
 // @ts-nocheck
-var { loadRecognizedMenu } = require('../../services/menu-session-store.js');
 var { syncView } = require('./menuview-sync.js');
+
+var RECOGNIZED_MENU_KEY = 'recognizedMenu';
+
+function loadRecognizedMenu() {
+  try {
+    var raw = wx.getStorageSync(RECOGNIZED_MENU_KEY);
+    if (raw && typeof raw === 'object' && Array.isArray(raw.items)) {
+      return raw;
+    }
+  } catch (e) {
+    /* ignore */
+  }
+  return null;
+}
 
 Page({
   data: {
