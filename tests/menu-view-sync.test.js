@@ -23,6 +23,7 @@ describe('menu-view syncView', () => {
     });
 
     assert.equal(result.ok, true);
+    assert.ok(result.menu);
     const view = syncView(result.menu);
 
     assert.equal(view.hasMenu, true);

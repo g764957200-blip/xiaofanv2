@@ -107,3 +107,108 @@
   width: 100%;
   margin-top: 8rpx;
 }
+
+.filter-bar {
+  display: flex;
+  gap: 12rpx;
+  margin-bottom: 16rpx;
+  padding: 16rpx;
+}
+
+.filter-tab {
+  flex: 1;
+  text-align: center;
+  padding: 12rpx 0;
+  border-radius: 999rpx;
+  font-size: 26rpx;
+  background: #f5f0ea;
+  color: var(--color-text-secondary);
+}
+
+.filter-tab.active {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.category-chips {
+  white-space: nowrap;
+  margin-bottom: 16rpx;
+  padding: 0 8rpx;
+}
+
+.chip {
+  display: inline-block;
+  margin-right: 12rpx;
+  padding: 10rpx 20rpx;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  background: #f5f0ea;
+}
+
+.chip.active {
+  background: #ffe8d6;
+  color: var(--color-primary);
+}
+
+.dish-main {
+  display: flex;
+  gap: 12rpx;
+  flex: 1;
+}
+
+.fav-btn {
+  font-size: 32rpx;
+  line-height: 1;
+  color: #ccc;
+  padding: 0 4rpx;
+}
+
+.fav-btn.on {
+  color: #e85d4c;
+}
+
+.dish-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8rpx;
+}
+
+.edit-link {
+  font-size: 24rpx;
+  color: var(--color-primary);
+}
+
+.dish-tag {
+  display: inline-block;
+  font-size: 22rpx;
+  margin-top: 4rpx;
+  margin-right: 8rpx;
+}
+
+.edit-panel {
+  position: fixed;
+  left: 32rpx;
+  right: 32rpx;
+  bottom: 48rpx;
+  z-index: 10;
+  box-shadow: 0 8rpx 32rpx rgba(0, 0, 0, 0.12);
+}
+
+.edit-input {
+  border: 1rpx solid #e8dfd4;
+  border-radius: 12rpx;
+  padding: 16rpx;
+  margin-bottom: 12rpx;
+  font-size: 28rpx;
+}
+
+.edit-actions {
+  display: flex;
+  gap: 16rpx;
+}
+
+.edit-actions .btn-outline,
+.edit-actions .btn-primary {
+  flex: 1;
+}

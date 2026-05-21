@@ -2,7 +2,7 @@
   <view class="hero card" wx:if="{{hasMenu}}">
     <text class="step-label text-secondary">看菜品 · 第 2 步</text>
     <text class="restaurant-name">{{restaurantName}}</text>
-    <text class="meta text-secondary">菜单语言 {{languageLabel}} · 共 {{itemCount}} 道菜</text>
+    <text class="meta text-secondary">菜单语言 {{languageLabel}} · 共 {{itemCount}} 道菜 · 收藏 {{favoriteCount}}</text>
   </view>
 
   <view class="empty card" wx:if="{{!hasMenu}}">
@@ -12,17 +12,57 @@
   </view>
 
   <block wx:if="{{hasMenu}}">
+    <view class="filter-bar card">
+      <view class="filter-tab {{filterMode === 'all' ? 'active' : ''}}" bindtap="onFilterAll">全部</view>
+      <view class="filter-tab {{filterMode === 'favorites' ? 'active' : ''}}" bindtap="onFilterFavorites">已收藏</view>
+      <view class="filter-tab {{filterMode === 'category' ? 'active' : ''}}" bindtap="onFilterCategory">分类</view>
+    </view>
+
+    <scroll-view class="category-chips" scroll-x wx:if="{{showCategoryChips}}">
+      <view
+        class="chip {{item.active ? 'active' : ''}}"
+        wx:for="{{categoryChips}}"
+        wx:key="id"
+        data-id="{{item.id}}"
+        bindtap="onSelectCategory"
+      >{{item.name}}</view>
+    </scroll-view>
+
+    <view class="empty card" wx:if="{{emptyFilter}}">
+      <text class="empty-hint text-secondary">当前筛选下没有菜品</text>
+    </view>
+
     <view class="section card" wx:for="{{categories}}" wx:key="id">
       <text class="section-title">{{item.name}}</text>
       <view class="dish-row" wx:for="{{item.items}}" wx:for-item="dish" wx:key="id">
-        <view class="dish-names">
-          <text class="dish-primary">{{dish.primaryLabel}}</text>
-          <text class="dish-secondary text-secondary" wx:if="{{dish.showSecondary}}">{{dish.secondaryLabel}}</text>
+        <view class="dish-main">
+          <text class="fav-btn {{dish.favorite ? 'on' : ''}}" data-id="{{dish.id}}" bindtap="onToggleFavorite">{{dish.favorite ? '♥' : '♡'}}</text>
+          <view class="dish-names">
+            <text class="dish-primary">{{dish.primaryLabel}}</text>
+            <text class="dish-secondary text-secondary" wx:if="{{dish.showSecondary}}">{{dish.secondaryLabel}}</text>
+            <text class="dish-tag text-secondary" wx:if="{{dish.manual}}">手动添加</text>
+            <text class="dish-tag text-secondary" wx:if="{{dish.priceEdited}}">已改价</text>
+          </view>
         </view>
-        <text class="dish-price" wx:if="{{dish.price}}">¥{{dish.price}}</text>
+        <view class="dish-actions">
+          <text class="dish-price" wx:if="{{dish.price}}">¥{{dish.price}}</text>
+          <text class="edit-link" data-id="{{dish.id}}" bindtap="onEditDish">编辑</text>
+        </view>
       </view>
     </view>
 
+    <button class="btn-outline" bindtap="onAddDish">+ 手动添加菜品</button>
     <button class="btn-outline back-btn" bindtap="onBackHome">返回修改照片</button>
   </block>
+
+  <view class="edit-panel card" wx:if="{{showEditPanel}}">
+    <text class="section-title">编辑菜品</text>
+    <input class="edit-input" value="{{editPrimary}}" placeholder="菜名" bindinput="onEditPrimaryInput" />
+    <input class="edit-input" wx:if="{{editShowSecondary}}" value="{{editSecondary}}" placeholder="中文名" bindinput="onEditSecondaryInput" />
+    <input class="edit-input" value="{{editPrice}}" placeholder="价格" bindinput="onEditPriceInput" />
+    <view class="edit-actions">
+      <button class="btn-outline" bindtap="onCancelEdit">取消</button>
+      <button class="btn-primary" bindtap="onSaveEdit">保存</button>
+    </view>
+  </view>
 </view>

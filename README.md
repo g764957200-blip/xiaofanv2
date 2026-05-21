@@ -70,10 +70,11 @@ xiaofanv2/
 4. 编译后首页「开始识别」将：上传图片 → 调用一段式 `recognizeMenu` → 进入看菜品页。  
    未配置时默认仍为 **stub 演示**（`useStubRecognition: true`）。
 
-## 下一步（按 PRD）
+## 切片进度
 
-1. Slice 3：成本阈值与失败恢复
-2. 详见 [docs/PRD.md](./docs/PRD.md)
+已完成 **#13–#17**（首页 → 识别 → 看菜品增强）。详见 [docs/SLICES.md](./docs/SLICES.md)。
+
+下一步：**#18** 分类稳定化 → **#19–#21** 偏好 / 推荐 / 点餐卡。
 
 ## Sandcastle（WSL + Clash）
 

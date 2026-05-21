@@ -1,4 +1,6 @@
 // @ts-nocheck
+var recognitionHelpers = require('./recognition-helpers.js');
+
 var MENU_LANGUAGES = [
   { id: 'en', label: '英语' },
   { id: 'ja', label: '日语' },
@@ -148,6 +150,9 @@ function normalizeMenuRaw(raw, languageHint) {
         : nameZh && nameZh !== nameOriginal
           ? nameZh
           : nameZh,
+      favorite: false,
+      manual: !!item.manual,
+      priceEdited: !!item.priceEdited,
     };
   });
   var categoryMap = {};
@@ -262,7 +267,30 @@ function mapRecognitionError(err) {
   };
 }
 
-function runRecognition(imagePaths, languageHint) {
+function loadRecognitionCache(cacheKey) {
+  try {
+    var raw = wx.getStorageSync(recognitionHelpers.RECOGNITION_CACHE_KEY);
+    if (!raw || typeof raw !== 'object' || raw.key !== cacheKey) {
+      return null;
+    }
+    if (!recognitionHelpers.isCacheFresh(raw)) {
+      return null;
+    }
+    return raw.menu;
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveRecognitionCache(cacheKey, menu) {
+  wx.setStorageSync(recognitionHelpers.RECOGNITION_CACHE_KEY, {
+    key: cacheKey,
+    savedAt: Date.now(),
+    menu: menu,
+  });
+}
+
+function runRecognitionOnce(imagePaths, languageHint) {
   if (readUseStubRecognition()) {
     return Promise.resolve({
       ok: true,
@@ -317,6 +345,38 @@ function runRecognition(imagePaths, languageHint) {
         suggestion: mapped.suggestion,
       };
     });
+}
+
+function runRecognitionWithRetry(imagePaths, languageHint) {
+  var cacheKey = recognitionHelpers.buildCacheKey(imagePaths, languageHint);
+  var cached = loadRecognitionCache(cacheKey);
+  if (cached) {
+    return Promise.resolve({ ok: true, menu: cached, fromCache: true });
+  }
+
+  var attempt = function () {
+    return runRecognitionOnce(imagePaths, languageHint);
+  };
+
+  return attempt().then(function (result) {
+    if (result.ok) {
+      saveRecognitionCache(cacheKey, result.menu);
+      return result;
+    }
+    if (!recognitionHelpers.shouldAutoRetry(result.message)) {
+      return result;
+    }
+    return attempt().then(function (retryResult) {
+      if (retryResult.ok) {
+        saveRecognitionCache(cacheKey, retryResult.menu);
+        retryResult.retried = true;
+      } else {
+        retryResult.message =
+          (retryResult.message || '识别失败') + '（已自动重试 1 次）';
+      }
+      return retryResult;
+    });
+  });
 }
 
 function loadSession() {
@@ -492,34 +552,66 @@ Page({
 
     var self = this;
     var json = this._session.toJSON();
-    var useStub = readUseStubRecognition();
-    wx.showLoading({
-      title: useStub ? '演示识别中...' : '上传并识别中...',
-      mask: true,
-    });
-    runRecognition(json.images, json.languageId)
-      .then(function (result) {
-        wx.hideLoading();
-        if (!result.ok) {
+    var gate = recognitionHelpers.getCostGate(json.images.length);
+
+    if (gate.level === 'block') {
+      wx.showModal({
+        title: '识别费用超限',
+        content: gate.message + '\n' + gate.suggestion,
+        showCancel: false,
+        confirmText: '知道了',
+      });
+      return;
+    }
+
+    function startRecognize() {
+      var useStub = readUseStubRecognition();
+      wx.showLoading({
+        title: useStub ? '演示识别中...' : '上传并识别中...',
+        mask: true,
+      });
+      runRecognitionWithRetry(json.images, json.languageId)
+        .then(function (result) {
+          wx.hideLoading();
+          if (!result.ok) {
+            wx.showModal({
+              title: '识别未成功',
+              content:
+                (result.message || '请稍后重试') + '\n' + (result.suggestion || ''),
+              showCancel: false,
+              confirmText: '知道了',
+            });
+            return;
+          }
+          wx.setStorageSync(RECOGNIZED_MENU_KEY, result.menu);
+          wx.navigateTo({ url: '/pages/menuview/menuview' });
+        })
+        .catch(function () {
+          wx.hideLoading();
           wx.showModal({
             title: '识别未成功',
-            content: (result.message || '请稍后重试') + '\n' + (result.suggestion || ''),
+            content: '识别过程出现异常，请稍后重试。',
             showCancel: false,
             confirmText: '知道了',
           });
-          return;
-        }
-        wx.setStorageSync(RECOGNIZED_MENU_KEY, result.menu);
-        wx.navigateTo({ url: '/pages/menuview/menuview' });
-      })
-      .catch(function () {
-        wx.hideLoading();
-        wx.showModal({
-          title: '识别未成功',
-          content: '识别过程出现异常，请稍后重试。',
-          showCancel: false,
-          confirmText: '知道了',
         });
+    }
+
+    if (gate.level === 'warn') {
+      wx.showModal({
+        title: '识别费用提示',
+        content: gate.message + '\n' + gate.suggestion,
+        confirmText: '继续识别',
+        cancelText: '先去删图',
+        success: function (res) {
+          if (res.confirm) {
+            startRecognize();
+          }
+        },
       });
+      return;
+    }
+
+    startRecognize();
   },
 });
