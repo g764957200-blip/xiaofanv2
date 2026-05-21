@@ -80,10 +80,20 @@ const FORCED_ISSUE_IDS = (process.env.SANDCASTLE_ISSUES ?? "")
 
 const SNAPSHOT_PATH = join(process.cwd(), ".sandcastle", "issues-snapshot.json");
 
-function slugifyForBranch(title: string): string {
+const BRANCH_SLUG_BY_ISSUE: Record<string, string> = {
+  "13": "home-language-photo-upload-privacy-gate",
+  "14": "recognize-menu-ocr-llm",
+  "15": "cost-threshold-failure-recovery",
+  "16": "post-recognize-data-governance",
+};
+
+function slugifyForBranch(issueId: string, title: string): string {
+  if (BRANCH_SLUG_BY_ISSUE[issueId]) {
+    return BRANCH_SLUG_BY_ISSUE[issueId]!;
+  }
   const slug = title
     .replace(/^\[Slice\s*\d+\]\s*/i, "")
-    .replace(/[^a-zA-Z0-9\u4e00-\u9fff]+/g, "-")
+    .replace(/[^a-zA-Z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .toLowerCase()
     .slice(0, 48);
@@ -104,7 +114,7 @@ function loadIssuesFromSnapshot(ids: string[]) {
     return {
       id: String(row.number),
       title: row.title,
-      branch: `sandcastle/issue-${row.number}-${slugifyForBranch(row.title)}`,
+      branch: `sandcastle/issue-${row.number}-${slugifyForBranch(String(row.number), row.title)}`,
     };
   });
 }

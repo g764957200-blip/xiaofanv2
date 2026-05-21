@@ -18,3 +18,7 @@ if [[ "${repo_uid}" == "${AGENT_UID}" && "${host_uid}" != "${AGENT_UID}" ]]; the
 fi
 
 git config --global --add safe.directory "${ROOT}" 2>/dev/null || true
+# Worktrees are chown 1000 for Docker; host Sandcastle still runs git as root.
+if [[ "$(id -u)" = "0" ]]; then
+  git config --global --add safe.directory '*' 2>/dev/null || true
+fi
