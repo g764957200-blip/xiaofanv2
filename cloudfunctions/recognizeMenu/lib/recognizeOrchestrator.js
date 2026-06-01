@@ -1,5 +1,6 @@
 const { parseMenuResult } = require('./menuParser');
 const { getErrorMessage } = require('./errorMessage');
+const { stabilizeMenuCategories } = require('./menuCategory');
 
 /**
  * @typedef {{
@@ -8,6 +9,9 @@ const { getErrorMessage } = require('./errorMessage');
  * @typedef {{
  *   parseMenu(ocrTexts: string[], languageHint: string): Promise<unknown>,
  * }} LlmClient
+ * @typedef {{
+ *   parseMenuFromImages(fileIds: string[], languageHint: string): Promise<unknown>,
+ * }} VlClient
  * @typedef {{
  *   deleteBatch(fileIds: string[]): Promise<void>,
  * }} CloudStorageDeleter
@@ -101,7 +105,7 @@ async function attemptParseFromOcr(fileIds, ocrTexts, languageHint, deps) {
   }
 
   await cloudStorage.deleteBatch(fileIds);
-  return { ok: true, data: parsed.data };
+  return { ok: true, data: stabilizeMenuCategories(parsed.data, languageHint) };
 }
 
 /**
@@ -144,9 +148,51 @@ async function runRecognition(fileIds, languageHint, deps) {
   }, maxAttempts);
 }
 
+/**
+ * @param {string[]} fileIds
+ * @param {string} languageHint
+ * @param {{
+ *   vlClient: VlClient,
+ *   cloudStorage: CloudStorageDeleter,
+ *   maxAttempts?: number,
+ * }} deps
+ * @returns {Promise<RecognitionResult>}
+ */
+async function attemptRecognizeViaVl(fileIds, languageHint, deps) {
+  const { vlClient, cloudStorage } = deps;
+  const llmRaw = await vlClient.parseMenuFromImages(fileIds, languageHint);
+  const parsed = parseMenuResult(llmRaw);
+  if (!parsed.ok) {
+    throw new Error(parsed.error);
+  }
+
+  await cloudStorage.deleteBatch(fileIds);
+  return { ok: true, data: stabilizeMenuCategories(parsed.data, languageHint) };
+}
+
+/**
+ * Qwen-VL one-shot: images → structured menu JSON (no Tencent OCR).
+ * @param {string[]} fileIds
+ * @param {string} languageHint
+ * @param {{
+ *   vlClient: VlClient,
+ *   cloudStorage: CloudStorageDeleter,
+ *   maxAttempts?: number,
+ * }} deps
+ * @returns {Promise<RecognitionResult>}
+ */
+async function runRecognitionViaVl(fileIds, languageHint, deps) {
+  const maxAttempts = deps.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
+  return runWithRetries(
+    () => attemptRecognizeViaVl(fileIds, languageHint, deps),
+    maxAttempts
+  );
+}
+
 module.exports = {
   recognizeAllOcr,
   recognizeOneOcr,
   runParseFromOcr,
   runRecognition,
+  runRecognitionViaVl,
 };

@@ -1,21 +1,212 @@
 <view class="page">
-  <view class="hero card" wx:if="{{hasMenu}}">
-    <text class="step-label text-secondary">看菜品 · 第 2 步</text>
-    <text class="restaurant-name">{{restaurantName}}</text>
-    <text class="meta text-secondary">菜单语言 {{languageLabel}} · 共 {{itemCount}} 道菜 · 收藏 {{favoriteCount}}</text>
-  </view>
+  <block wx:if="{{showOrder}}">
+    <view class="hero card">
+      <text class="step-label text-secondary">去点餐 · 第 5 步</text>
+      <text class="page-title">点餐卡</text>
+      <text class="section-hint text-secondary">{{orderSourceHint}}</text>
+      <text class="meta text-secondary">{{orderRestaurantName}} · 菜单 {{orderMenuLanguageLabel}}</text>
+    </view>
 
-  <view class="empty card" wx:if="{{!hasMenu}}">
+    <view class="section card">
+      <text class="section-title">点餐语言</text>
+      <text class="section-hint text-secondary">当前 {{orderLanguageLabel}}，可切换给服务员看的语言</text>
+      <scroll-view class="order-lang-scroll" scroll-x>
+        <view
+          wx:for="{{orderLanguageOptions}}"
+          wx:key="id"
+          class="chip {{item.active ? 'active' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="onSelectOrderLanguage"
+        >{{item.label}}</view>
+      </scroll-view>
+    </view>
+
+    <view class="section card">
+      <text class="section-title">文案风格</text>
+      <view class="style-tabs">
+        <view class="style-tab {{orderPoliteActive ? 'active' : ''}}" bindtap="onOrderStylePolite">礼貌版</view>
+        <view class="style-tab {{orderMinimalActive ? 'active' : ''}}" bindtap="onOrderStyleMinimal">极简版</view>
+      </view>
+      <view class="toggle-row">
+        <view class="toggle-item" bindtap="onToggleOrderShowTotal">
+          <text>显示总价</text>
+          <text class="toggle-state">{{orderShowTotalOn ? '开' : '关'}}</text>
+        </view>
+        <view class="toggle-item" bindtap="onToggleOrderShowAllergy">
+          <text>忌口说明</text>
+          <text class="toggle-state">{{orderShowAllergyOn ? '开' : '关'}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="section card" wx:if="{{orderPreviewLines.length}}">
+      <text class="section-title">菜品预览 · {{orderItemCount}} 道</text>
+      <view class="order-preview-line" wx:for="{{orderPreviewLines}}" wx:key="index">
+        <text class="order-line-index">{{item.index}}.</text>
+        <text class="order-line-label">{{item.label}}</text>
+        <text class="order-line-price" wx:if="{{item.price}}">{{item.price}}</text>
+      </view>
+      <text class="order-total-meta" wx:if="{{orderHasTotal && orderShowTotalOn}}">预估 {{orderTotalText}}</text>
+    </view>
+
+    <view class="section card order-card-preview">
+      <text class="section-title">点餐卡全文</text>
+      <text class="order-card-text" selectable>{{orderCardText}}</text>
+    </view>
+
+    <button class="btn-primary start-btn" bindtap="onCopyOrderCard">一键复制点餐卡</button>
+    <button class="btn-outline" bindtap="onBackRecommendFromOrder">返回选推荐</button>
+    <button class="btn-outline" bindtap="onBackMenuFromOrder">返回看菜品</button>
+  </block>
+
+  <block wx:elif="{{showRecommend}}">
+    <view class="hero card">
+      <text class="step-label text-secondary">选推荐 · 第 4 步</text>
+      <text class="page-title">推荐列表</text>
+      <text class="section-hint text-secondary">{{recommendHint}}</text>
+    </view>
+    <view class="section card">
+      <text class="section-title">已保存的偏好</text>
+      <text class="meta">人数 {{recommendPeopleCount}} · 约 {{recommendDishCount}} 道菜</text>
+      <text class="meta text-secondary" wx:if="{{recommendAllergySummary}}">忌口：{{recommendAllergySummary}}</text>
+      <text class="meta text-secondary" wx:if="{{recommendTasteSummary}}">口味：{{recommendTasteSummary}}</text>
+    </view>
+    <view class="section card" wx:if="{{recommendCards.length}}">
+      <view class="recommend-stats">
+        <text class="meta">安全 {{recommendSafeCount}} 道 · 忌口风险 {{recommendAllergyCount}} 道（沉底展示）</text>
+        <text class="meta text-secondary">已选 {{recommendSelectedCount}} / 建议 {{recommendTargetCount}} 道</text>
+        <text class="meta recommend-select-hint" wx:if="{{recommendSelectHint}}">{{recommendSelectHint}}</text>
+      </view>
+      <view
+        class="recommend-card {{item.allergyHit ? 'allergy' : ''}} {{item.selectedOn ? 'selected' : ''}}"
+        wx:for="{{recommendCards}}"
+        wx:key="id"
+        data-id="{{item.id}}"
+        bindtap="onToggleRecommendSelect"
+      >
+        <view class="recommend-card-head">
+          <text class="rank-badge">#{{item.rank}}</text>
+          <text class="fav-mark {{item.favoriteOn ? 'on' : ''}}" wx:if="{{item.favoriteOn}}">♥</text>
+          <view class="dish-names">
+            <text class="dish-primary">{{item.primaryLabel}}</text>
+            <text class="dish-secondary text-secondary" wx:if="{{item.showSecondary}}">{{item.secondaryLabel}}</text>
+          </view>
+          <text class="select-mark">{{item.selectedOn ? '✓' : '＋'}}</text>
+        </view>
+        <view class="recommend-card-meta">
+          <text class="dish-price" wx:if="{{item.price}}">¥{{item.price}}</text>
+          <text class="score-line">{{item.scoreText}}</text>
+        </view>
+        <text class="reason-line text-secondary">{{item.reasonsText}}</text>
+        <text class="allergy-warn" wx:if="{{item.allergyHit}}">{{item.allergyWarning}}</text>
+      </view>
+    </view>
+    <view class="section card" wx:else>
+      <text class="empty-hint text-secondary">当前菜单没有可推荐的菜品</text>
+    </view>
+    <button
+      class="btn-primary start-btn {{recommendSelectedCount === 0 ? 'btn-need-select' : ''}}"
+      bindtap="onContinueRecommend"
+    >确认选择，去点餐{{recommendSelectedCount === 0 ? '（请先点选菜品）' : ''}}</button>
+    <button class="btn-outline" bindtap="onSkipRecommend">跳过推荐</button>
+    <button class="btn-outline" bindtap="onEditPreferencesFromRecommend">返回修改偏好</button>
+    <button class="btn-outline" bindtap="onBackMenuFromRecommend">返回看菜品</button>
+  </block>
+
+  <block wx:elif="{{showPreferences}}">
+    <view class="hero card">
+      <text class="step-label text-secondary">设偏好 · 第 3 步</text>
+      <text class="page-title">人数与口味</text>
+    </view>
+    <view class="section card">
+      <text class="section-title">用餐人数</text>
+      <text class="section-hint text-secondary">支持 +/- 或快捷预设</text>
+      <view class="counter-row">
+        <button class="counter-btn" bindtap="onPeopleMinus" disabled="{{peopleMinusDisabled}}">−</button>
+        <text class="counter-value">{{peopleCount}}</text>
+        <button class="counter-btn" bindtap="onPeoplePlus" disabled="{{peoplePlusDisabled}}">+</button>
+      </view>
+      <view class="preset-row">
+        <view
+          wx:for="{{peoplePresets}}"
+          wx:key="value"
+          class="preset-chip {{item.active ? 'active' : ''}}"
+          data-value="{{item.value}}"
+          bindtap="onPeoplePreset"
+        >{{item.value}} 人</view>
+      </view>
+    </view>
+    <view class="section card">
+      <text class="section-title">推荐道数</text>
+      <text class="section-hint text-secondary">{{dishRangeHint}}</text>
+      <view class="counter-row">
+        <button class="counter-btn" bindtap="onDishMinus" disabled="{{dishMinusDisabled}}">−</button>
+        <text class="counter-value">{{dishCount}}</text>
+        <button class="counter-btn" bindtap="onDishPlus" disabled="{{dishPlusDisabled}}">+</button>
+      </view>
+    </view>
+    <view class="section card">
+      <text class="section-title">忌口</text>
+      <text class="section-hint text-secondary">固定标签 + 自定义</text>
+      <view class="tag-grid">
+        <view
+          wx:for="{{allergyChips}}"
+          wx:key="id"
+          class="tag-chip {{item.active ? 'active' : ''}}"
+          data-tag="{{item.id}}"
+          bindtap="onToggleAllergy"
+        >{{item.label}}</view>
+      </view>
+      <view class="custom-row">
+        <input class="custom-input" placeholder="添加其他忌口" value="{{customAllergyInput}}" bindinput="onCustomAllergyInput" />
+        <button class="btn-outline" size="mini" bindtap="onAddCustomAllergy">添加</button>
+      </view>
+      <view class="custom-list" wx:if="{{customAllergies.length > 0}}">
+        <view class="custom-tag" wx:for="{{customAllergies}}" wx:key="*this" data-entry="{{item}}" bindtap="onRemoveCustomAllergy">{{item}} ×</view>
+      </view>
+    </view>
+    <view class="section card">
+      <text class="section-title">口味偏好</text>
+      <text class="section-hint text-secondary">帮助后续推荐排序</text>
+      <view class="tag-grid">
+        <view
+          wx:for="{{tasteChips}}"
+          wx:key="id"
+          class="tag-chip {{item.active ? 'active' : ''}}"
+          data-tag="{{item.id}}"
+          bindtap="onToggleTaste"
+        >{{item.label}}</view>
+      </view>
+      <view class="custom-row">
+        <input class="custom-input" placeholder="如：不吃香菜" value="{{customTasteInput}}" bindinput="onCustomTasteInput" />
+        <button class="btn-outline" size="mini" bindtap="onAddCustomTaste">添加</button>
+      </view>
+      <view class="custom-list" wx:if="{{customTastes.length > 0}}">
+        <view class="custom-tag" wx:for="{{customTastes}}" wx:key="*this" data-entry="{{item}}" bindtap="onRemoveCustomTaste">{{item}} ×</view>
+      </view>
+    </view>
+    <button class="btn-outline" bindtap="onClosePreferences">返回看菜品</button>
+    <button class="btn-primary start-btn" bindtap="onSavePreferences">保存并查看推荐</button>
+  </block>
+
+  <view class="empty card" wx:elif="{{!hasMenu}}">
     <text class="empty-title">暂无识别结果</text>
     <text class="empty-hint text-secondary">请先在首页完成识别</text>
     <button class="btn-primary" bindtap="onBackHome">返回拍菜单</button>
   </view>
 
-  <block wx:if="{{hasMenu}}">
+  <block wx:else>
+  <view class="hero card">
+    <text class="step-label text-secondary">看菜品 · 第 2 步</text>
+    <text class="restaurant-name">{{restaurantName}}</text>
+    <text class="meta text-secondary">菜单语言 {{languageLabel}} · 共 {{itemCount}} 道菜 · 收藏 {{favoriteCount}}</text>
+  </view>
+
+  <block>
     <view class="filter-bar card">
-      <view class="filter-tab {{filterMode === 'all' ? 'active' : ''}}" bindtap="onFilterAll">全部</view>
-      <view class="filter-tab {{filterMode === 'favorites' ? 'active' : ''}}" bindtap="onFilterFavorites">已收藏</view>
-      <view class="filter-tab {{filterMode === 'category' ? 'active' : ''}}" bindtap="onFilterCategory">分类</view>
+      <view class="filter-tab {{filterAllActive ? 'active' : ''}}" bindtap="onFilterAll">全部</view>
+      <view class="filter-tab {{filterFavoritesActive ? 'active' : ''}}" bindtap="onFilterFavorites">已收藏</view>
+      <view class="filter-tab {{filterCategoryActive ? 'active' : ''}}" bindtap="onFilterCategory">分类</view>
     </view>
 
     <scroll-view class="category-chips" scroll-x wx:if="{{showCategoryChips}}">
@@ -36,7 +227,7 @@
       <text class="section-title">{{item.name}}</text>
       <view class="dish-row" wx:for="{{item.items}}" wx:for-item="dish" wx:key="id">
         <view class="dish-main">
-          <text class="fav-btn {{dish.favorite ? 'on' : ''}}" data-id="{{dish.id}}" bindtap="onToggleFavorite">{{dish.favorite ? '♥' : '♡'}}</text>
+          <text class="fav-btn {{dish.favoriteOn ? 'on' : ''}}" data-id="{{dish.id}}" bindtap="onToggleFavorite">{{dish.favoriteIcon}}</text>
           <view class="dish-names">
             <text class="dish-primary">{{dish.primaryLabel}}</text>
             <text class="dish-secondary text-secondary" wx:if="{{dish.showSecondary}}">{{dish.secondaryLabel}}</text>
@@ -52,10 +243,12 @@
     </view>
 
     <button class="btn-outline" bindtap="onAddDish">+ 手动添加菜品</button>
+    <button class="btn-primary start-btn" bindtap="onGoPreferences">下一步：设偏好</button>
     <button class="btn-outline back-btn" bindtap="onBackHome">返回修改照片</button>
   </block>
+  </block>
 
-  <view class="edit-panel card" wx:if="{{showEditPanel}}">
+  <view class="edit-panel card" wx:if="{{showEditPanel && !showPreferences && !showRecommend && !showOrder}}">
     <text class="section-title">编辑菜品</text>
     <input class="edit-input" value="{{editPrimary}}" placeholder="菜名" bindinput="onEditPrimaryInput" />
     <input class="edit-input" wx:if="{{editShowSecondary}}" value="{{editSecondary}}" placeholder="中文名" bindinput="onEditSecondaryInput" />

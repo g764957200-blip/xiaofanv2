@@ -1,5 +1,6 @@
 // @ts-nocheck
-var { LANGUAGE_LABELS } = require('./menuview-model.js');
+var menuviewModel = require('./menuview-model.js');
+var LANGUAGE_LABELS = menuviewModel.LANGUAGE_LABELS;
 
 /**
  * @param {object | null} menu
@@ -18,6 +19,10 @@ function syncView(menu, options) {
       filterMode: 'all',
       categoryChips: [],
       showCategoryChips: false,
+      filterAllActive: true,
+      filterFavoritesActive: false,
+      filterCategoryActive: false,
+      emptyFilter: false,
     };
   }
 
@@ -71,6 +76,8 @@ function syncView(menu, options) {
       displayMode: item.displayMode,
       showSecondary: item.displayMode === 'bilingual' && !!item.secondaryLabel,
       favorite: !!item.favorite,
+      favoriteOn: !!item.favorite,
+      favoriteIcon: item.favorite ? '♥' : '♡',
       priceEdited: !!item.priceEdited,
       manual: !!item.manual,
     });
@@ -88,6 +95,9 @@ function syncView(menu, options) {
     itemCount: items.length,
     favoriteCount: favoriteCount,
     filterMode: filterMode,
+    filterAllActive: filterMode === 'all',
+    filterFavoritesActive: filterMode === 'favorites',
+    filterCategoryActive: filterMode === 'category',
     categoryChips: categoryChips,
     showCategoryChips: filterMode === 'category',
     emptyFilter: filtered.length === 0,

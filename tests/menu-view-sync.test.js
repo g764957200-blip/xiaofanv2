@@ -31,7 +31,7 @@ describe('menu-view syncView', () => {
     assert.equal(view.languageLabel, '日语');
     assert.equal(view.itemCount, 1);
     assert.equal(view.categories.length, 1);
-    assert.equal(view.categories[0].name, '主食');
+    assert.equal(view.categories[0].name, 'Mains');
     const dish = view.categories[0].items[0];
     assert.equal(dish.primaryLabel, 'ラーメン');
     assert.equal(dish.showSecondary, true);

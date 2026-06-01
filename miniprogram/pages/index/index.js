@@ -184,13 +184,108 @@ function ensureCloudReady() {
   wx.cloud.init(options);
 }
 
+/** 与 lib/menu-category.js 保持同步（内联，避免 DevTools require 失败） */
+var CAT_DEFAULT_ZH = '其他';
+var CAT_DEFAULT_EN = 'Other';
+var CAT_NOISE_KEYS = {
+  '': true,
+  '-': true,
+  na: true,
+  'n/a': true,
+  none: true,
+  null: true,
+  undefined: true,
+  unknown: true,
+  misc: true,
+  general: true,
+  other: true,
+  uncategorized: true,
+  无: true,
+  未分类: true,
+};
+var CAT_ALIASES = {
+  appetizer: { zh: '凉菜', en: 'Appetizers' },
+  appetizers: { zh: '凉菜', en: 'Appetizers' },
+  main: { zh: '热菜', en: 'Mains' },
+  mains: { zh: '热菜', en: 'Mains' },
+  'main course': { zh: '热菜', en: 'Mains' },
+  热菜: { zh: '热菜', en: 'Mains' },
+  凉菜: { zh: '凉菜', en: 'Appetizers' },
+  soup: { zh: '汤羹', en: 'Soups' },
+  汤: { zh: '汤羹', en: 'Soups' },
+  drink: { zh: '饮品', en: 'Drinks' },
+  drinks: { zh: '饮品', en: 'Drinks' },
+  dessert: { zh: '甜点', en: 'Desserts' },
+  主食: { zh: '主食', en: 'Mains' },
+  饮品: { zh: '饮品', en: 'Drinks' },
+  推荐: { zh: '推荐', en: 'Specials' },
+  other: { zh: CAT_DEFAULT_ZH, en: CAT_DEFAULT_EN },
+};
+var CAT_SORT_ZH = ['推荐', '热菜', '凉菜', '主食', '汤羹', '小吃', '饮品', '甜点', '套餐', CAT_DEFAULT_ZH];
+var CAT_SORT_EN = ['Specials', 'Appetizers', 'Mains', 'Sides', 'Soups', 'Desserts', 'Drinks', 'Combo', CAT_DEFAULT_EN];
+
+function catCollapse(text) {
+  return String(text).replace(/\s+/g, ' ').trim();
+}
+
+function catDefault(languageHint) {
+  return languageHint === 'zh' ? CAT_DEFAULT_ZH : CAT_DEFAULT_EN;
+}
+
+function catNormalizeName(raw, languageHint) {
+  var trimmed = catCollapse(raw == null ? '' : raw);
+  if (!trimmed) {
+    return catDefault(languageHint);
+  }
+  var key = trimmed.toLowerCase();
+  if (CAT_NOISE_KEYS[key]) {
+    return catDefault(languageHint);
+  }
+  if (Object.prototype.hasOwnProperty.call(CAT_ALIASES, key)) {
+    return languageHint === 'zh' ? CAT_ALIASES[key].zh : CAT_ALIASES[key].en;
+  }
+  if (trimmed.length > 40) {
+    return catDefault(languageHint);
+  }
+  return trimmed;
+}
+
+function catSortNames(names, languageHint) {
+  var order = languageHint === 'zh' ? CAT_SORT_ZH : CAT_SORT_EN;
+  var rank = {};
+  var i;
+  for (i = 0; i < order.length; i++) {
+    rank[order[i]] = i;
+  }
+  return names.slice().sort(function (a, b) {
+    var ra = Object.prototype.hasOwnProperty.call(rank, a) ? rank[a] : 999;
+    var rb = Object.prototype.hasOwnProperty.call(rank, b) ? rank[b] : 999;
+    if (ra !== rb) {
+      return ra - rb;
+    }
+    return a < b ? -1 : a > b ? 1 : 0;
+  });
+}
+
+function catStabilizeMenu(menu, languageHint) {
+  var src = menu || {};
+  var items = Array.isArray(src.items) ? src.items : [];
+  var normalized = items.map(function (item) {
+    var next = Object.assign({}, item);
+    next.category = catNormalizeName(item && item.category, languageHint);
+    return next;
+  });
+  return {
+    restaurantName:
+      typeof src.restaurantName === 'string' ? src.restaurantName.trim() : '',
+    items: normalized,
+  };
+}
+
 function normalizeMenuRaw(raw, languageHint) {
+  var stabilized = catStabilizeMenu(raw, languageHint);
   var isZh = languageHint === 'zh';
-  var items = (raw.items || []).map(function (item, idx) {
-    var category =
-      item.category && String(item.category).trim()
-        ? String(item.category).trim()
-        : '其他';
+  var items = stabilized.items.map(function (item, idx) {
     var nameOriginal = item.nameOriginal || '';
     var nameZh = item.nameZh || nameOriginal;
     return {
@@ -198,7 +293,7 @@ function normalizeMenuRaw(raw, languageHint) {
       nameOriginal: nameOriginal,
       nameZh: nameZh,
       price: item.price != null ? String(item.price) : '',
-      category: category,
+      category: item.category,
       displayMode: isZh ? 'single' : 'bilingual',
       primaryLabel: isZh ? nameZh || nameOriginal : nameOriginal,
       secondaryLabel: isZh
@@ -224,9 +319,25 @@ function normalizeMenuRaw(raw, languageHint) {
     }
     categoryMap[item.category].items.push(item);
   });
+  var sortedNames = catSortNames(
+    categories.map(function (c) {
+      return c.name;
+    }),
+    languageHint
+  );
+  var orderMap = {};
+  var si;
+  for (si = 0; si < sortedNames.length; si++) {
+    orderMap[sortedNames[si]] = si;
+  }
+  categories.sort(function (a, b) {
+    var oa = Object.prototype.hasOwnProperty.call(orderMap, a.name) ? orderMap[a.name] : 999;
+    var ob = Object.prototype.hasOwnProperty.call(orderMap, b.name) ? orderMap[b.name] : 999;
+    return oa - ob;
+  });
   return {
     languageHint: languageHint,
-    restaurantName: raw.restaurantName || '',
+    restaurantName: stabilized.restaurantName,
     categories: categories,
     items: items,
   };
@@ -482,6 +593,7 @@ function syncPage(session) {
   }
   return {
     session: json,
+    privacyConsent: !!json.privacyConsent,
     languages: languages,
     imageRows: imageRows,
     maxImages: MAX_IMAGES,
@@ -500,6 +612,7 @@ Page({
     languages: [],
     maxImages: MAX_IMAGES,
     session: { languageId: null, images: [], privacyConsent: false },
+    privacyConsent: false,
     readiness: { status: 'missing_language', blockers: ['选择菜单语言'] },
     readinessTitle: '还差一步',
     canStart: false,
@@ -510,8 +623,14 @@ Page({
   },
 
   onLoad: function () {
-    this._session = loadSession();
-    this.setData(syncPage(this._session));
+    try {
+      this._session = loadSession();
+      this.setData(syncPage(this._session));
+    } catch (e) {
+      console.error('index onLoad failed:', e);
+      this._session = new HomeCaptureSession();
+      this.setData(syncPage(this._session));
+    }
   },
 
   onShow: function () {

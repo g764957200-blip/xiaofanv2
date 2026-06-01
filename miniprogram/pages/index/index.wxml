@@ -47,7 +47,7 @@
     <text class="section-title">隐私说明</text>
     <text class="section-hint text-secondary">可先浏览本页；仅在开始识别前需同意</text>
     <view class="privacy-row" bindtap="onTogglePrivacy">
-      <checkbox checked="{{session.privacyConsent}}" />
+      <checkbox checked="{{privacyConsent}}" />
       <text class="privacy-text">我已阅读并同意</text>
       <text class="privacy-link" catchtap="onShowPrivacy">《相机与上传说明》</text>
     </view>

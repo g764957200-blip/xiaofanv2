@@ -13,6 +13,7 @@
     "types": ["node"]
   },
   "include": [
+    "lib/**/*.js",
     "miniprogram/types/**/*.d.ts",
     "miniprogram/**/*.js",
     "tests/**/*.js"

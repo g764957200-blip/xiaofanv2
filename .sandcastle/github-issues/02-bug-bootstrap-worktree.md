@@ -21,13 +21,17 @@ fatal: not a git repository: /root/projects/xiaofanv2/.git/worktrees/sandcastle-
 4. Docker 可用，镜像 `sandcastle:xiaofanv2` 已构建
 5. 执行：`npx tsx .sandcastle/main.mts`
 
-## 可能原因
+## 根因（已确认）
 
-- 前一次失败留下的陈旧 worktree 未清理
-- 容器 bind-mount 下 worktree `.git` → `gitdir:` 与 `.git/worktrees/<name>` 不同步
-- WSL + `/root/projects/...` 路径在 Docker bind-mount 上的兼容性
+WSL 下仓库在 `/root/projects/...`，宿主机 `/root` 为 `700`，容器以 **UID 1000** 运行时无法遍历 `/root`，因此读不到 bind-mount 在 `/root/.../.git/worktrees/...` 的元数据 → `fatal: not a git repository`。
 
-## 处理（本次采用）
+## 修复
 
-- 手动添加 no-op `.sandcastle/bootstrap.sh`，跳过 bootstrap-generator
-- 清理陈旧 worktree：`git worktree remove --force ...`；`git worktree prune`
+1. **Sandcastle**（`../sandcastle`）：`patchGitMountsForWindows` 在 Linux worktree 上同样生效，将父 `.git` 挂到 `/.sandcastle-parent-git` 并重写 worktree 的 `gitdir:`（ADR-0006）。
+2. **`main.mts`**：去掉多余的同路径 `.git` mount；保留 `containerUid: 1000`。
+3. **`npm run sandcastle:doctor`**：增加 UID 1000 + ADR-0006 的 worktree 自检。
+
+## 其他
+
+- 清理陈旧 worktree：`npm run sandcastle:clean`
+- 若仍见 `Connection stalled`：属 Cursor API 网络，与 git 无关；确认未设置无效 `HTTPS_PROXY`，宿主机 `agent` 可直连后再跑

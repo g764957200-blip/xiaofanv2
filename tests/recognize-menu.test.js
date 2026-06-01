@@ -41,7 +41,8 @@ describe('recognizeMenu', () => {
     assert.ok(menu.items.length === 2);
     const beer = menu.items.find((i) => i.nameOriginal === 'ビール');
     assert.ok(beer);
-    assert.equal(beer.category, '其他');
+    assert.equal(beer.category, 'Other');
+    assert.equal(menu.items[0].category, 'Mains');
     assert.equal(beer.displayMode, 'bilingual');
     assert.equal(beer.secondaryLabel, '啤酒');
   });

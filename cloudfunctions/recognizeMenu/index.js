@@ -1,7 +1,8 @@
 const cloud = require('wx-server-sdk');
-const { runRecognition } = require('./lib/recognizeOrchestrator');
+const { runRecognition, runRecognitionViaVl } = require('./lib/recognizeOrchestrator');
 const { createOcrClient } = require('./lib/ocrClient');
 const { createLlmClient } = require('./lib/llmClient');
+const { createVlClient } = require('./lib/vlClient');
 const { getErrorMessage } = require('./lib/errorMessage');
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
@@ -12,6 +13,12 @@ function requireEnv(name) {
     throw new Error(`Missing cloud env var: ${name}`);
   }
   return value;
+}
+
+/** @returns {'vl' | 'ocr'} */
+function getRecognitionMode() {
+  const raw = (process.env.RECOGNITION_MODE || 'vl').toLowerCase();
+  return raw === 'ocr' ? 'ocr' : 'vl';
 }
 
 function createCloudStorageDeleter() {
@@ -26,8 +33,21 @@ function createCloudStorageDeleter() {
   };
 }
 
-function createRecognitionDeps() {
+function createVlRecognitionDeps() {
   return {
+    mode: /** @type {'vl'} */ ('vl'),
+    vlClient: createVlClient({
+      cloud,
+      apiKey: requireEnv('DASHSCOPE_API_KEY'),
+      model: process.env.VL_MODEL || undefined,
+    }),
+    cloudStorage: createCloudStorageDeleter(),
+  };
+}
+
+function createOcrRecognitionDeps() {
+  return {
+    mode: /** @type {'ocr'} */ ('ocr'),
     ocrClient: createOcrClient({
       cloud,
       secretId: requireEnv('TENCENT_SECRET_ID'),
@@ -40,8 +60,15 @@ function createRecognitionDeps() {
   };
 }
 
+function createRecognitionDeps() {
+  if (getRecognitionMode() === 'ocr') {
+    return createOcrRecognitionDeps();
+  }
+  return createVlRecognitionDeps();
+}
+
 /**
- * One-shot recognizeMenu: OCR all images then LLM structure.
+ * recognizeMenu: default Qwen-VL multimodal; set RECOGNITION_MODE=ocr for legacy path.
  * @param {{ fileIds?: string[], languageHint?: string }} event
  */
 exports.main = async (event) => {
@@ -57,6 +84,9 @@ exports.main = async (event) => {
 
   try {
     const deps = createRecognitionDeps();
+    if (deps.mode === 'vl') {
+      return runRecognitionViaVl(fileIds, languageHint, deps);
+    }
     return runRecognition(fileIds, languageHint, deps);
   } catch (err) {
     const message = getErrorMessage(err);

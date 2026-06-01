@@ -65,9 +65,10 @@ xiaofanv2/
    在 `miniprogram/services/cloud.local.js` 中设置 `envId`，并将 **`useStubRecognition: false`**。  
    （若你之前在 `miniprogram/config/cloud.local.js` 配过，可复制到 `services/` 下同名文件。）
 3. 部署云函数（在开发者工具中右键 `cloudfunctions/recognizeMenu` → 上传并部署），在云函数配置中填入（见 `cloudfunctions/recognizeMenu/config.example.json`）：
-   - `TENCENT_SECRET_ID` / `TENCENT_SECRET_KEY`（通用 OCR）
-   - `DASHSCOPE_API_KEY`（通义千问结构化）
-4. 编译后首页「开始识别」将：上传图片 → 调用一段式 `recognizeMenu` → 进入看菜品页。  
+   - **`DASHSCOPE_API_KEY`**（必填，默认识别走 **Qwen-VL 多模态** `qwen-vl-plus`）
+   - 可选：`VL_MODEL`（默认 `qwen-vl-plus`）、`RECOGNITION_MODE`（默认 `vl`；设为 `ocr` 才走腾讯 OCR + 文本 LLM）
+   - 仅 `RECOGNITION_MODE=ocr` 时需要：`TENCENT_SECRET_ID` / `TENCENT_SECRET_KEY`
+4. 编译后首页「开始识别」将：上传图片 → 调用一段式 `recognizeMenu`（VL 看图直接出 JSON）→ 进入看菜品页。  
    未配置时默认仍为 **stub 演示**（`useStubRecognition: true`）。
 
 ## 切片进度

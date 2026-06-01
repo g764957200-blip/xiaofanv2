@@ -1,58 +1,8 @@
 const { httpPostJson } = require('./httpPostJson');
+const { buildOcrStructPrompt } = require('./menuPrompt');
 
-const MENU_JSON_SCHEMA_HINT = `{
-  "restaurantName": "string (optional, from menu header if visible)",
-  "items": [
-    {
-      "nameOriginal": "string",
-      "nameZh": "string",
-      "price": "string (optional, as printed on menu)",
-      "category": "string (optional section name)"
-    }
-  ]
-}`;
-
-const LANGUAGE_LABELS = {
-  en: 'English',
-  ja: 'Japanese',
-  ko: 'Korean',
-  th: 'Thai',
-  fr: 'French',
-  de: 'German',
-  es: 'Spanish',
-  it: 'Italian',
-  vi: 'Vietnamese',
-  zh: 'Chinese',
-};
-
-/**
- * @param {string[]} ocrTexts
- * @param {string} languageHint
- */
-function buildPrompt(ocrTexts, languageHint) {
-  const merged = ocrTexts
-    .map((text, index) => `--- Page ${index + 1} ---\n${text}`)
-    .join('\n\n');
-  const langLabel =
-    Object.prototype.hasOwnProperty.call(LANGUAGE_LABELS, languageHint)
-      ? LANGUAGE_LABELS[/** @type {keyof typeof LANGUAGE_LABELS} */ (languageHint)]
-      : languageHint;
-
-  return [
-    'You structure restaurant menu OCR text into JSON for a Chinese diner mini program.',
-    `The user selected menu language hint: ${languageHint} (${langLabel}).`,
-    'Return ONLY valid JSON matching this schema (no markdown):',
-    MENU_JSON_SCHEMA_HINT,
-    'Rules:',
-    '- nameOriginal: dish name as printed on the menu.',
-    '- nameZh: concise Chinese translation for ordering.',
-    '- price: copy printed price text when visible; omit if missing.',
-    '- category: section heading when obvious (e.g. 热菜, Appetizers).',
-    '',
-    'OCR text:',
-    merged,
-  ].join('\n');
-}
+/** @type {typeof buildOcrStructPrompt} */
+const buildPrompt = buildOcrStructPrompt;
 
 /**
  * @param {unknown} payload
@@ -107,7 +57,7 @@ function createLlmClient(deps) {
             messages: [
               {
                 role: 'user',
-                content: buildPrompt(ocrTexts, languageHint),
+                content: buildOcrStructPrompt(ocrTexts, languageHint),
               },
             ],
           },
